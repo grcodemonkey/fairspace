@@ -37,7 +37,7 @@ test.afterAll(async () => {
 test("editor-uploads-image", async ({ page, context, baseURL }) => {
   await signInAs(context, baseURL!, "editor");
   await page.goto("/admin");
-  await page.getByRole("link", { name: "Media" }).click();
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Media" }).click();
   await expect(page.getByLabel("Upload a file")).toBeEnabled(); // enabled once hydrated
   await page.getByLabel("Upload a file").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
   await expect(page.getByRole("status")).toHaveText("Uploaded logo.png");

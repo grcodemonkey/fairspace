@@ -100,7 +100,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     test.setTimeout(180_000);
     const scan = scanIn(testInfo);
     const page = await newPage(browser, baseURL!, colorScheme, "admin");
-    await scan(page, "/admin", (p) => p.getByRole("link", { name: "Menu" }), "admin");
+    await scan(page, "/admin", (p) => p.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Menu" }), "admin");
     await scan(page, "/admin/pages", (p) => p.getByRole("link", { name: "Admin a11y" }).first(), "pages");
 
     const form = page.getByRole("form", { name: "New page" });
@@ -148,7 +148,7 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`axe-editor-role-${colorScheme}`, async ({ browser, baseURL }, testInfo) => {
     const scan = scanIn(testInfo);
     const editor = await newPage(browser, baseURL!, colorScheme, "editor");
-    await scan(editor, "/admin", (p) => p.getByRole("link", { name: "Media" }), "admin-as-editor");
+    await scan(editor, "/admin", (p) => p.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Media" }), "admin-as-editor");
     await scan(editor, "/admin/settings", h1("No access"), "forbidden");
   });
 }

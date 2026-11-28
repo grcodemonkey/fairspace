@@ -63,7 +63,7 @@ test("brand-save-updates-public-pages", async ({ page, context, baseURL }) => {
 
   await signInAs(context, baseURL!, "admin");
   await page.goto("/admin");
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 
   // A color under 4.5:1 is refused with its ratio.
@@ -97,7 +97,9 @@ test("editor-refused-settings", async ({ page, context, baseURL }) => {
   await expect(page.getByText("You do not have access to this page.")).toBeVisible();
   await expect(page.getByLabel("Site name")).toHaveCount(0);
   await page.goto("/admin");
-  await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
+  const nav = page.getByRole("navigation", { name: "Admin" });
+  await expect(nav.getByRole("link", { name: "Pages" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Settings" })).toHaveCount(0);
 });
 
 test("seo-defaults-reach-pages", async ({ page, context, baseURL, request }) => {

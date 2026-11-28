@@ -29,7 +29,7 @@ test("editor-creates-and-saves-draft", async ({ page, context, baseURL }) => {
   await signInAsEditor(context, baseURL!);
 
   await page.goto("/admin");
-  await page.getByRole("link", { name: "Pages" }).click();
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Pages" }).click();
   await expect(page.getByRole("heading", { name: "Pages" })).toBeVisible();
 
   const form = page.getByRole("form", { name: "New page" });

@@ -22,7 +22,9 @@ test("editor-sees-dashboard", async ({ page, context, baseURL }) => {
   const { email } = await signInAs(context, baseURL!, "editor");
   await page.goto("/admin");
   await expect(page.getByText(`Signed in as ${email} · Editor`)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0);
+  const nav = page.getByRole("navigation", { name: "Admin" });
+  await expect(nav.getByRole("link", { name: "Pages" })).toBeVisible(); // the bar streams in: wait before counting
+  await expect(nav.getByRole("link", { name: "Users" })).toHaveCount(0);
 });
 
 test("editor-refused-users-page", async ({ page, context, baseURL }) => {
@@ -36,7 +38,7 @@ test("admin-opens-users-page", async ({ page, context, baseURL }) => {
   const { email } = await signInAs(context, baseURL!, "admin");
   await page.goto("/admin");
   await expect(page.getByText(`Signed in as ${email} · Admin`)).toBeVisible();
-  await page.getByRole("link", { name: "Users" }).click();
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);
   await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
 });
@@ -49,7 +51,7 @@ test("role-change-applies-next-request", async ({ page, context, baseURL }) => {
   await sql`update users set role = 'admin' where id = ${id}`;
   await page.reload();
   await expect(page.getByText(`Signed in as ${email} · Admin`)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Users" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Users" })).toBeVisible();
 });
 
 test("signed-out-redirected", async ({ page }) => {

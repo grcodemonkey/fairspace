@@ -166,7 +166,8 @@ test("editor-gets-403", async ({ browser, baseURL }) => {
   await expect(page.getByText("You do not have access to this page.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Menu" })).toHaveCount(0);
   await page.goto("/admin");
-  await expect(page.getByRole("link", { name: "Pages" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Menu" })).toHaveCount(0);
+  const nav = page.getByRole("navigation", { name: "Admin" });
+  await expect(nav.getByRole("link", { name: "Pages" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Menu" })).toHaveCount(0);
   await page.context().close();
 });
