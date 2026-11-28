@@ -232,24 +232,59 @@ Analytics (Plausible or Google Analytics) is not a variable. Admins set it at `/
 
 ## 10. Updates
 
-The **Deploy with Vercel** button makes a copy of Fairspace, not a GitHub fork. Your copy does not get new Fairspace versions by itself, and GitHub shows no **Sync fork** button for it. The copy may also start with a new history, without the Fairspace history.
+The **Deploy with Vercel** button makes a copy of Fairspace, not a GitHub fork. Your copy does not get new Fairspace versions by itself. An **Update Fairspace** workflow in your GitHub repository checks for a new Fairspace release every Monday. When there is one, it opens a pull request named "Update Fairspace to …". You read it and click **Merge**. Vercel then puts the new version live.
 
-So for now, an update needs a technical helper. An easier way to update is planned: see [issue #64](https://github.com/grcodemonkey/fairspace/issues/64).
+### One-time setup
 
-Before each update, make a database snapshot (step 11).
+1. On GitHub, open your repository. Click **Settings** > **Actions** > **General**.
+2. Under **Workflow permissions**, select **Allow GitHub Actions to create and approve pull requests**. Click **Save**.
+3. Click the **Actions** tab. If the list on the left does not show **Update Fairspace**, add the workflow:
+   1. Open the [workflow file](https://raw.githubusercontent.com/grcodemonkey/fairspace/main/.github/workflows/fairspace-update.yml), select all of the text, and copy it.
+   2. In your repository, click the **Code** tab, then **Add file** > **Create new file**.
+   3. For the name, type `.github/workflows/fairspace-update.yml`. Paste the text. Click **Commit changes**.
+4. If GitHub asks you to turn on workflows on the **Actions** tab, click the green button to turn them on.
 
-**For a technical helper.** In a clone of the organization's repository:
+### How to update
+
+1. Find the pull request: click the **Pull requests** tab and open "Update Fairspace to …". To check now, without waiting for Monday: **Actions** > **Update Fairspace** > **Run workflow** > **Run workflow**. After about a minute, the pull request is there. If no pull request opens, the workflow log says "You are up to date".
+   - GitHub turns off the weekly check after 60 days with no activity in your repository. If the weekly update stops, open **Actions**, select **Update Fairspace**, and click **Enable workflow**. Or use **Run workflow**.
+2. Read the pull request text and the release notes that it links to.
+   - A red **Caution** box means that the update can delete or move data in the database. Ask a technical helper to read it before you continue.
+   - **New required settings**: add each name in Vercel (**Settings** > **Environment Variables**) before you merge.
+3. Make a database snapshot (step 11).
+4. Wait for the Vercel check on the pull request. It shows a green check mark when the new version builds.
+   - Judge only the check result, not the preview site. The preview uses your live database without the new database changes, so it can show errors.
+   - A red check means the new version does not build. Do not merge.
+   - Red check, and the pull request lists **Database changes**: ask a technical helper. The preview build reads your live database before those changes run, so it can fail even when the update is good.
+   - Red check, and no database changes: click **Details** to see the Vercel log. If the log lists missing variables, add them in Vercel, then redeploy that preview: on the deployment, click **…** > **Redeploy**. Otherwise, ask a technical helper.
+5. Click **Merge pull request**, then **Confirm merge**. Vercel runs the database changes, builds the new version, and puts it live. This takes a few minutes. If the build fails, your old site stays live. Ask a technical helper: the database changes can already be in place.
+
+### What an update replaces
+
+An update makes your code the same as the Fairspace release. If someone changed code files in your repository, the update removes those changes. You see them as red lines in the pull request's **Files changed** tab. Your content, pages, settings, and media are not code: an update keeps them.
+
+The update does not change files in the `.github` folder, because GitHub does not let a workflow change workflow files. When a release changes one, the pull request lists it. A technical helper can copy it. You can ignore `ci.yml`: only Fairspace developers use it.
+
+If your organization keeps its own code changes, a developer must do updates with the git steps below.
+
+### How to undo an update
+
+1. In Vercel, open your project, then **Deployments**. Find the deployment before the update. Click **…** > **Instant Rollback**. The old version is live again in a few seconds. On the Hobby plan, you can go back only to the deployment just before the current one.
+2. If the update changed the database, restore the snapshot that you made (step 11). A rollback does not undo database changes.
+3. A rollback stops new deploys from going live by themselves. When a fixed version is ready, click **…** > **Promote** on the new deployment, or **Undo Rollback**. See [Instant Rollback](https://vercel.com/docs/instant-rollback).
+
+**For a technical helper.** To update by hand, in a clone of the organization's repository:
 
 ```sh
 git remote add upstream https://github.com/grcodemonkey/fairspace.git
-git fetch upstream
+git fetch upstream --tags
 # --allow-unrelated-histories: the Vercel copy may not share history with upstream
-git merge upstream/main --allow-unrelated-histories
+git merge v0.1.0 --allow-unrelated-histories   # use the latest release tag
 # resolve any conflicts, then:
 git push origin main
 ```
 
-Vercel builds the push and runs the database migrations before the new version goes live. Read the release notes and the README for new required variables first: a build with a missing variable fails and lists the missing names.
+Vercel runs the database migrations, then builds the push, before the new version goes live. Read the release notes and the README for new required variables first: a build with a missing variable fails and lists the missing names.
 
 ## 11. Backups
 
@@ -297,6 +332,14 @@ The database is not connected. In Vercel, open your project, then **Storage**, a
 
 **Emails or share links show the old address after a domain change.**
 Set `AUTH_URL` to the new address, then redeploy (step 8).
+
+**No "Update Fairspace" pull request opens.**
+- Open **Actions** > **Update Fairspace** and click the last run. "You are up to date" or "No Fairspace release yet" means there is nothing to update.
+- "GitHub did not let this workflow open the pull request": do step 2 of the one-time setup in step 10, then click **Run workflow** again.
+- **Update Fairspace** is not in the list: add the workflow file (step 10, one-time setup).
+
+**The update is live but the site is broken.**
+Undo the update (step 10, "How to undo an update"). Then report the problem on [GitHub issues](https://github.com/grcodemonkey/fairspace/issues).
 
 **The site shows database errors near the end of the month.**
 The Neon Free plan may be out of compute for this month. Wait for the next month, or move to a paid Neon plan.
