@@ -8,10 +8,11 @@ const DATA_LOSS =
   /\b(DROP (TABLE|COLUMN|SCHEMA|TYPE|VIEW)|RENAME|SET DATA TYPE|ALTER COLUMN\s+("[^"]+"|\S+)\s+TYPE|TRUNCATE|DELETE FROM)\b/i;
 
 // Statements that can delete or move data. Constraint and index drops do not match on purpose.
-// shortcut: no SQL parser, so a ";" or "--" inside a string cuts the shown statement short.
+// shortcut: no SQL parser, so a ";" inside a string cuts the shown statement short.
 export function dataLossStatements(sql: string): string[] {
   return sql
-    .replace(/--.*$/gm, "") // comments, and drizzle's "--> statement-breakpoint"
+    // "--" comments (and drizzle's "--> statement-breakpoint"), but not inside '...' literals.
+    .replace(/('(?:[^']|'')*')|--.*$/gm, (_match, literal?: string) => literal ?? "")
     .split(";")
     .map((statement) => statement.replace(/\s+/g, " ").trim())
     .filter((statement) => DATA_LOSS.test(statement));

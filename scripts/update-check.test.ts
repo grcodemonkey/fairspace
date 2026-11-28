@@ -30,6 +30,11 @@ describe("dataLossStatements", () => {
     expect(dataLossStatements('-- DROP TABLE "pages" was here\nCREATE TABLE "t" (); -- then DROP COLUMN')).toEqual([]);
   });
 
+  it("reads past -- inside a string literal", () => {
+    expect(dataLossStatements(`INSERT INTO t VALUES ('--'); DROP TABLE "x";`)).toEqual(['DROP TABLE "x"']);
+    expect(dataLossStatements(`UPDATE t SET a = 'it''s -- fine', b = 1; DROP TABLE "x";`)).toEqual(['DROP TABLE "x"']);
+  });
+
   it("finds nothing in the existing migrations", () => {
     for (const file of readdirSync("drizzle").filter((name) => name.endsWith(".sql"))) {
       expect(dataLossStatements(readFileSync(`drizzle/${file}`, "utf8")), file).toEqual([]);
