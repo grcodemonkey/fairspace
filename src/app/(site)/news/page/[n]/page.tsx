@@ -12,6 +12,9 @@ import { siteUrl } from "@/sitemap";
 // Same static pattern as news/[slug]: each page number renders once, and notFound() gives a real 404.
 export const ensureStatic = "navigation";
 
+// Blocking navigation is intended: params are URL data, so this page cannot be in the prefetched App Shell.
+export const instant = false;
+
 // `_` fails PAGE_NUMBER, so the build never queries the DB.
 export function generateStaticParams() {
   return [{ n: "_" }];

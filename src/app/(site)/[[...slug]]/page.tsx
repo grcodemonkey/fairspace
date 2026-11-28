@@ -12,6 +12,9 @@ import { getSiteSettings } from "@/site-settings";
 // Each slug renders once as a static prerender, so notFound() gives a real 404 status.
 export const ensureStatic = "navigation";
 
+// Blocking navigation is intended: params are URL data, so this page cannot be in the prefetched App Shell.
+export const instant = false;
+
 // ensureStatic needs one param set; `_` fails SLUG_FORMAT, so the build never queries the DB.
 export function generateStaticParams() {
   return [{ slug: ["_"] }];

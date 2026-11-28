@@ -13,6 +13,9 @@ import { getSiteSettings } from "@/site-settings";
 // `/news` alone is the index (news/page/[n], through a rewrite in next.config.ts).
 export const ensureStatic = "navigation";
 
+// Blocking navigation is intended: params are URL data, so this page cannot be in the prefetched App Shell.
+export const instant = false;
+
 // `_` fails SLUG_FORMAT, so the build never queries the DB.
 export function generateStaticParams() {
   return [{ slug: "_" }];
