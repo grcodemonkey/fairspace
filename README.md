@@ -4,7 +4,7 @@ An open-source site builder for nonprofits. One site per install.
 
 ## Deploy to Vercel
 
-New to this? Follow the step-by-step [install guide](docs/install.md).
+New to this? Follow the step-by-step [install guide](docs/install.md). To get new versions later, see [Updates](docs/install.md#10-updates).
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fgrcodemonkey%2Ffairspace&project-name=fairspace&repository-name=fairspace&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D&env=AUTH_SECRET%2CEMAIL_SERVER%2CEMAIL_FROM%2CADMIN_EMAIL%2CS3_REGION%2CS3_BUCKET%2CS3_ACCESS_KEY_ID%2CS3_SECRET_ACCESS_KEY&envDefaults=%7B%22S3_REGION%22%3A%22auto%22%7D&envDescription=Sign-in%20secret%2C%20SMTP%20sender%20%28for%20example%20Resend%29%2C%20first%20admin%20email%2C%20and%20an%20S3-compatible%20bucket%20%28for%20example%20Cloudflare%20R2%29.&envLink=https%3A%2F%2Fgithub.com%2Fgrcodemonkey%2Ffairspace%23deploy-to-vercel)
 
