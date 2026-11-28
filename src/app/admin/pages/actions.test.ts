@@ -65,7 +65,8 @@ beforeEach(async () => {
     .insert(users)
     .values([
       { id: editorId, email: `${editorId}@example.com` },
-      { id: adminId, email: `${adminId}@example.com`, role: "admin" },
+      // An editor row so users.test.ts's admin count stays right; the mocked session says admin.
+      { id: adminId, email: `${adminId}@example.com` },
     ])
     .onConflictDoNothing();
 });
@@ -577,8 +578,9 @@ test("create-and-rename-race-one-wins", async () => {
   const page = await livePage("race-a");
   const target = slug("race-target");
   const results = await Promise.all([
+    // createPage succeeds only by redirect; a resolve is a refusal.
     createPage({}, form("Racer", target)).then(
-      () => "created",
+      () => "failed",
       (e) => (REDIRECT_TO_EDITOR.test(e?.digest) ? "created" : "failed"),
     ),
     changeSlug({}, renameForm(page.id, target)).then((r) => ("error" in r ? "failed" : "renamed")),
