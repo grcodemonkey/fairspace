@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { type Dialog, expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { signInAs } from "./helpers";
 
@@ -38,24 +38,37 @@ test("editor-close-guard", async ({ browser, baseURL }) => {
   await expect(page).toHaveURL(/\/admin\/pages$/);
   page.off("dialog", fail);
 
-  // Unsaved change: asks first; cancel stays, accept leaves.
+  // Unsaved change: Close and History ask first; cancel stays, accept leaves.
   await page.goto(editUrl);
-  await page.getByRole("textbox", { name: "Title" }).fill(`Changed ${run}`);
-  let message = "";
-  page.once("dialog", (d) => {
-    message = d.message();
+  const title = page.getByRole("textbox", { name: "Title" });
+  const messages: string[] = [];
+  const dismiss = (d: Dialog) => {
+    messages.push(d.message());
     void d.dismiss();
-  });
-  await close.click();
-  await expect.poll(() => message).toBe("Leave without saving? Your changes will be lost.");
+  };
+  page.on("dialog", dismiss);
+  // Retry: a fill before the editor is ready is dropped, and then no dialog opens.
+  await expect(async () => {
+    await title.fill(`Changed ${run}`);
+    await expect(title).toHaveValue(`Changed ${run}`);
+    await close.click();
+    expect(messages.length).toBeGreaterThan(0);
+  }).toPass();
+  expect(messages[0]).toBe("Leave without saving? Your changes will be lost.");
   await expect(page).toHaveURL(editUrl);
+  const asked = messages.length;
+  await page.getByRole("link", { name: "History" }).click();
+  await expect.poll(() => messages.length).toBeGreaterThan(asked);
+  await expect(page).toHaveURL(editUrl);
+  page.off("dialog", dismiss);
   page.once("dialog", (d) => void d.accept());
   await close.click();
   await expect(page).toHaveURL(/\/admin\/pages$/);
 
   // Saved change: leaves with no dialog.
   await page.goto(editUrl);
-  await page.getByRole("textbox", { name: "Title" }).fill(`Saved ${run}`);
+  await title.fill(`Saved ${run}`);
+  await expect(title).toHaveValue(`Saved ${run}`);
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
   page.on("dialog", fail);

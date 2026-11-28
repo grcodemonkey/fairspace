@@ -4,7 +4,7 @@ import { createUsePuck, type Data, Puck, useGetPuck } from "@puckeditor/core";
 // Not puck.css: that one loads a font from Puck's CDN.
 import "@puckeditor/core/no-external.css";
 import Link from "next/link";
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { type MouseEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { MediaItem, MediaMap } from "@/media";
 import { pageConfig } from "@/puck/config";
 import { h1Warning } from "@/puck/headings";
@@ -31,8 +31,6 @@ export function PageEditor({
     ({ id, url, alt }: MediaItem) => setMedia((current) => ({ ...current, [id]: { url, alt } })),
     [],
   );
-  // Stable: publish re-renders this page (updateTag refreshes it), and a new override function remounts the
-  // actions and loses their status.
   // Unsaved edits. A ref, not state: a state change would rebuild `overrides` and remount the actions.
   const dirty = useRef(false);
   useEffect(() => {
@@ -42,6 +40,8 @@ export function PageEditor({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
+  // Stable: publish re-renders this page (updateTag refreshes it), and a new override function remounts the
+  // actions and loses their status.
   const overrides = useMemo(
     () => ({
       headerActions: () => <EditorActions id={id} kind={kind} dirty={dirty} />,
@@ -92,22 +92,21 @@ function EditorActions({ id, kind, dirty }: { id: string; kind: "page" | "post";
       setRunning(null);
     });
 
+  // Client navigation fires no beforeunload, so the links ask themselves.
+  const leave = (e: MouseEvent) => {
+    if (dirty.current && !confirm("Leave without saving? Your changes will be lost.")) e.preventDefault();
+  };
+
   const button = "border rounded px-3 py-1 font-semibold whitespace-nowrap";
   return (
     // The status sits on its own line under the buttons, so a long error never squeezes them (margin only when it has text).
     // data-fairspace: the axe scan of the editor covers only our parts, not Puck's own UI (#53).
     <div data-fairspace className="flex flex-col items-end">
       <div className="flex items-center gap-3">
-        <Link
-          href={kind === "post" ? "/admin/news" : "/admin/pages"}
-          className="underline"
-          onClick={(e) => {
-            if (dirty.current && !confirm("Leave without saving? Your changes will be lost.")) e.preventDefault();
-          }}
-        >
+        <Link href={kind === "post" ? "/admin/news" : "/admin/pages"} className="underline" onClick={leave}>
           Close
         </Link>
-        <Link href={`/admin/pages/${id}/history`} className="underline">
+        <Link href={`/admin/pages/${id}/history`} className="underline" onClick={leave}>
           History
         </Link>
         <button type="button" onClick={() => run("save")} disabled={pending} className={`${button} bg-white`}>
