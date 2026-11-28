@@ -4,7 +4,7 @@ import { createUsePuck, type Data, Puck, useGetPuck } from "@puckeditor/core";
 // Not puck.css: that one loads a font from Puck's CDN.
 import "@puckeditor/core/no-external.css";
 import Link from "next/link";
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { MediaItem, MediaMap } from "@/media";
 import { pageConfig } from "@/puck/config";
 import { h1Warning } from "@/puck/headings";
@@ -33,13 +33,34 @@ export function PageEditor({
   );
   // Stable: publish re-renders this page (updateTag refreshes it), and a new override function remounts the
   // actions and loses their status.
+  // Unsaved edits. A ref, not state: a state change would rebuild `overrides` and remount the actions.
+  const dirty = useRef(false);
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (dirty.current) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
   const overrides = useMemo(
-    () => ({ headerActions: () => <EditorActions id={id} kind={kind} />, fieldTypes: { media: MediaFieldRender } }),
+    () => ({
+      headerActions: () => <EditorActions id={id} kind={kind} dirty={dirty} />,
+      fieldTypes: { media: MediaFieldRender },
+    }),
     [id, kind],
   );
   return (
     <RememberMediaContext value={remember}>
-      <Puck config={pageConfig} data={draft} headerTitle={title} overrides={overrides} metadata={metadata} />
+      <Puck
+        config={pageConfig}
+        data={draft}
+        headerTitle={title}
+        overrides={overrides}
+        metadata={metadata}
+        onChange={() => {
+          dirty.current = true;
+        }}
+      />
     </RememberMediaContext>
   );
 }
@@ -47,7 +68,7 @@ export function PageEditor({
 const usePuck = createUsePuck();
 
 // Replaces Puck's own "Publish" button. Both actions send the editor's current data.
-function EditorActions({ id, kind }: { id: string; kind: "page" | "post" }) {
+function EditorActions({ id, kind, dirty }: { id: string; kind: "page" | "post"; dirty: RefObject<boolean> }) {
   const warning = usePuck((s) => h1Warning(s.appState.data, kind));
   const getPuck = useGetPuck();
   const [status, setStatus] = useState("");
@@ -60,7 +81,10 @@ function EditorActions({ id, kind }: { id: string; kind: "page" | "post" }) {
       setRunning(kind);
       const action = kind === "save" ? saveDraft : publishPage;
       try {
-        const result = await action(id, getPuck().appState.data);
+        const sent = getPuck().appState.data;
+        const result = await action(id, sent);
+        // Only clear when nothing changed during the save.
+        if ("ok" in result && JSON.stringify(getPuck().appState.data) === JSON.stringify(sent)) dirty.current = false;
         setStatus("ok" in result ? (kind === "save" ? "Saved" : "Published") : result.error);
       } catch {
         setStatus(kind === "save" ? "Could not save. Try again." : "Could not publish. Try again.");
@@ -74,6 +98,15 @@ function EditorActions({ id, kind }: { id: string; kind: "page" | "post" }) {
     // data-fairspace: the axe scan of the editor covers only our parts, not Puck's own UI (#53).
     <div data-fairspace className="flex flex-col items-end">
       <div className="flex items-center gap-3">
+        <Link
+          href={kind === "post" ? "/admin/news" : "/admin/pages"}
+          className="underline"
+          onClick={(e) => {
+            if (dirty.current && !confirm("Leave without saving? Your changes will be lost.")) e.preventDefault();
+          }}
+        >
+          Close
+        </Link>
         <Link href={`/admin/pages/${id}/history`} className="underline">
           History
         </Link>
