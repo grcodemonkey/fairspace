@@ -4,17 +4,16 @@
 import { execFileSync } from "node:child_process";
 
 const UPSTREAM = "https://github.com/grcodemonkey/fairspace";
-const DATA_LOSS = /\b(DROP TABLE|DROP COLUMN|RENAME|SET DATA TYPE|TRUNCATE|DELETE FROM)\b/i;
+const DATA_LOSS =
+  /\b(DROP (TABLE|COLUMN|SCHEMA|TYPE|VIEW)|RENAME|SET DATA TYPE|ALTER COLUMN\s+("[^"]+"|\S+)\s+TYPE|TRUNCATE|DELETE FROM)\b/i;
 
 // Statements that can delete or move data. Constraint and index drops do not match on purpose.
-// shortcut: splits on ";" with no SQL parser, so a ";" inside a string cuts the shown statement short.
+// shortcut: no SQL parser, so a ";" or "--" inside a string cuts the shown statement short.
 export function dataLossStatements(sql: string): string[] {
   return sql
-    .split("\n")
-    .filter((line) => !line.trim().startsWith("--"))
-    .join("\n")
+    .replace(/--.*$/gm, "") // comments, and drizzle's "--> statement-breakpoint"
     .split(";")
-    .map((statement) => statement.replace(/--> statement-breakpoint/g, "").replace(/\s+/g, " ").trim())
+    .map((statement) => statement.replace(/\s+/g, " ").trim())
     .filter((statement) => DATA_LOSS.test(statement));
 }
 
@@ -28,7 +27,7 @@ export type UpdateFacts = {
   tag: string;
   migrations: { path: string; sql: string }[]; // added in the release
   workflows: string[]; // .github/workflows files that differ from the release
-  newEnv: string[];
+  newEnv: string[] | null; // null: REQUIRED_ENV could not be read in one of the versions
 };
 
 export function pullRequestBody({ tag, migrations, workflows, newEnv }: UpdateFacts): string {
@@ -51,7 +50,9 @@ export function pullRequestBody({ tag, migrations, workflows, newEnv }: UpdateFa
     "",
     "**New required settings**",
     "",
-    ...(newEnv.length > 0
+    ...(newEnv === null
+      ? ["Could not read the list of required settings. Ask a helper to compare `REQUIRED_ENV` in `scripts/vercel-build.ts`."]
+      : newEnv.length > 0
       ? [
           "Add these in Vercel (**Settings** > **Environment Variables**) before you merge. Without them the check fails:",
           "",
@@ -62,7 +63,13 @@ export function pullRequestBody({ tag, migrations, workflows, newEnv }: UpdateFa
     "**Database changes**",
     "",
     ...(migrations.length > 0
-      ? ["These run when Vercel deploys the merge:", "", ...migrations.map(({ path }) => `- \`${path}\``)]
+      ? [
+          "These run when Vercel deploys the merge:",
+          "",
+          ...migrations.map(({ path }) => `- \`${path}\``),
+          "",
+          "If the Vercel check is red, do not merge. Ask a technical helper. The preview build reads your live database before these changes run, so it can fail even when the update is good.",
+        ]
       : ["None."]),
     "",
   );
@@ -107,8 +114,9 @@ function main(current: string, tag: string) {
   const workflows = changes
     .filter(([status, path]) => status !== "D" && path.startsWith(".github/workflows/"))
     .map(([, path]) => path);
-  const before = new Set(requiredEnvIn(showOrEmpty(current, "scripts/vercel-build.ts")));
-  const newEnv = requiredEnvIn(showOrEmpty(tag, "scripts/vercel-build.ts")).filter((name) => !before.has(name));
+  const before = requiredEnvIn(showOrEmpty(current, "scripts/vercel-build.ts"));
+  const after = requiredEnvIn(showOrEmpty(tag, "scripts/vercel-build.ts"));
+  const newEnv = before.length && after.length ? after.filter((name) => !before.includes(name)) : null;
   process.stdout.write(pullRequestBody({ tag, migrations, workflows, newEnv }));
 }
 

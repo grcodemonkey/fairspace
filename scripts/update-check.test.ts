@@ -12,6 +12,24 @@ describe("dataLossStatements", () => {
     expect(dataLossStatements(sql)).toEqual(['ALTER TABLE "pages" DROP COLUMN "body"']);
   });
 
+  it.each([
+    'ALTER TABLE "pages" RENAME COLUMN "a" TO "b"',
+    'TRUNCATE "pages"',
+    'DELETE FROM "pages" WHERE "id" = 1',
+    'ALTER TABLE "pages" ALTER COLUMN "x" SET DATA TYPE integer',
+    'ALTER TABLE "pages" ALTER COLUMN "x" TYPE integer',
+    'DROP SCHEMA "old" CASCADE',
+    'DROP TYPE "public"."role"',
+    'DROP VIEW "recent"',
+    'drop table "old"',
+  ])("flags %s", (statement) => {
+    expect(dataLossStatements(`CREATE TABLE "t" ();\n${statement};`)).toEqual([statement]);
+  });
+
+  it("ignores DROP in a comment", () => {
+    expect(dataLossStatements('-- DROP TABLE "pages" was here\nCREATE TABLE "t" (); -- then DROP COLUMN')).toEqual([]);
+  });
+
   it("finds nothing in the existing migrations", () => {
     for (const file of readdirSync("drizzle").filter((name) => name.endsWith(".sql"))) {
       expect(dataLossStatements(readFileSync(`drizzle/${file}`, "utf8")), file).toEqual([]);
@@ -45,6 +63,16 @@ describe("pullRequestBody", () => {
 
   it("lists a new required variable", () => {
     expect(pullRequestBody({ ...none, newEnv: ["NEW_KEY"] })).toContain("- `NEW_KEY`");
+  });
+
+  it("tells the volunteer to ask a helper when the check is red and there are migrations", () => {
+    const body = pullRequestBody({ ...none, migrations: [{ path: "drizzle/0014_x.sql", sql: 'CREATE TABLE "t" ();' }] });
+    expect(body).toContain("If the Vercel check is red, do not merge. Ask a technical helper.");
+    expect(pullRequestBody(none)).not.toContain("Ask a technical helper.");
+  });
+
+  it("warns when the required settings could not be read", () => {
+    expect(pullRequestBody({ ...none, newEnv: null })).toContain("Could not read the list of required settings.");
   });
 
   it("always has the before-you-merge steps", () => {
