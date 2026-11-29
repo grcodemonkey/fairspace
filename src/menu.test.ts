@@ -97,6 +97,19 @@ test("menu-other-locale-left-out", () =>
     expect((await getMenuForEdit(code)).pages.map((p) => p.id)).toEqual([page.id]);
   }));
 
+test("other-locale-page-item-hidden", () =>
+  withTestLocale(async (code) => {
+    const [page] = await getDb()
+      .insert(pages)
+      .values({ ...enPage(code), title: `live-elsewhere-${run}`, slug: `live-elsewhere-${run}`, draft: doc })
+      .returning();
+    const [rev] = await getDb().insert(pageRevisions).values({ pageId: page.id, data: doc }).returning();
+    await getDb().update(pages).set({ publishedRevisionId: rev.id }).where(eq(pages.id, page.id));
+    // A live page, but in another language: the English menu must not link it.
+    await getDb().insert(menuItems).values({ locale: "en", position: 0, label: "Elsewhere", pageId: page.id });
+    expect(await getMenu("en")).toEqual([]);
+  }));
+
 test("unpublished-page-item-hidden", async () => {
   const live = await insertPage(`live-${run}`, true);
   const draft = await insertPage(`draft-${run}`, false);

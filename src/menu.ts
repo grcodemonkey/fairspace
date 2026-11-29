@@ -80,8 +80,8 @@ async function loadMenu(locale: string): Promise<MenuLinkItem[]> {
   const rows = await getDb()
     .select({ item: menuItems, slug: pages.slug, published: pages.publishedRevisionId })
     .from(menuItems)
-    // Pages only: an item that points at a news post is hidden like an unpublished page.
-    .leftJoin(pages, and(eq(pages.id, menuItems.pageId), eq(pages.kind, "page")))
+    // Pages of this language only: an item that points at a news post or another language's page is hidden like an unpublished page.
+    .leftJoin(pages, and(eq(pages.id, menuItems.pageId), eq(pages.kind, "page"), eq(pages.locale, locale)))
     .where(eq(menuItems.locale, locale))
     .orderBy(asc(menuItems.position));
   const hrefs = new Map<string, string>();

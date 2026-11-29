@@ -62,6 +62,19 @@ test("save-keeps-other-locale", () =>
     expect(saved.filter((r) => r.locale === code).map((r) => r.label)).toEqual(["Elsewhere"]);
   }));
 
+test("other-locale-page-refused", () =>
+  withTestLocale(async (code) => {
+    signedInAs("admin");
+    const [other] = await getDb()
+      .insert(pages)
+      .values({ ...enPage(code), title: "Elsewhere", slug: `elsewhere-${run}`, draft: { root: { props: {} }, content: [] } })
+      .returning();
+    await expect(saveMenu([{ label: "Elsewhere", pageId: other.id, url: null, children: [] }])).resolves.toEqual({
+      error: "Link a page in this menu's language.",
+    });
+    expect(await rows()).toMatchObject([{ label: "Old" }]);
+  }));
+
 test("signed-out-redirected", async () => {
   signedInAs(null);
   await expect(saveMenu(menu)).rejects.toMatchObject({ digest: expect.stringMatching(/^NEXT_REDIRECT;\w+;\/sign-in;307;$/) });

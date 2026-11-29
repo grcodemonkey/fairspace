@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { getDb } from "@/db";
 import { menuItems, pages } from "@/db/schema";
@@ -47,6 +47,13 @@ export async function saveMenu(input: unknown): Promise<{ ok: true } | { error: 
       .where(and(inArray(pages.id, pageIds), eq(pages.kind, "post")))
       .limit(1);
     if (post) return { error: "Link a page, or use the post URL." };
+    // The picker lists this language's pages only; getMenu hides another language's page too. Locale never changes, so no lock.
+    const [foreign] = await getDb()
+      .select({ id: pages.id })
+      .from(pages)
+      .where(and(inArray(pages.id, pageIds), ne(pages.locale, locale)))
+      .limit(1);
+    if (foreign) return { error: "Link a page in this menu's language." };
   }
   try {
     await getDb().transaction(async (tx) => {
