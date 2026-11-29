@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getLocales } from "@/locales";
+import { siteLocale } from "@/locales";
 import { getNewsPage } from "@/news";
 import { feedAlternate } from "@/puck/seo";
 import { publicPath } from "@/puck/slug";
@@ -25,7 +25,7 @@ export function generateStaticParams() {
 const PAGE_NUMBER = /^[1-9]\d{0,2}$/;
 const pagePath = (n: number) => (n === 1 ? "/news" : `/news/page/${n}`);
 
-type Props = PageProps<"/news/page/[n]">;
+type Props = PageProps<"/[lang]/news/page/[n]">;
 
 async function pageNumber(params: Props["params"]) {
   const { n } = await params;
@@ -51,9 +51,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function NewsIndex({ params }: Props) {
   const n = await pageNumber(params);
-  if (!n) notFound();
-  // shortcut: the default language only; #77 reads the `lang` param.
-  const { posts, hasOlder } = await getNewsPage((await getLocales()).defaultLocale, n);
+  const locale = await siteLocale((await params).lang);
+  if (!n || !locale) notFound();
+  const { posts, hasOlder } = await getNewsPage(locale, n);
   if (n > 1 && posts.length === 0) notFound();
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">

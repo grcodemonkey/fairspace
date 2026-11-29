@@ -1,28 +1,18 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import type { ReactNode } from "react";
+import { htmlClassName } from "../fonts";
+import "../globals.css";
 
 export const metadata: Metadata = {
   title: "Fairspace",
   description: "Open-source site builder for nonprofits.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+// The root layout of /admin and /sign-in. The public site has its own root layout with the page language:
+// (site)/[lang]/layout.tsx. A move between the two roots is a full page load.
+export default function AdminRootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="en" className={htmlClassName}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

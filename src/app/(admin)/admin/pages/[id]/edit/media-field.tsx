@@ -2,7 +2,7 @@
 
 import type { FieldProps } from "@puckeditor/core";
 import { createContext, useContext } from "react";
-import { MediaPicker } from "@/app/admin/(sections)/media/media-picker";
+import { MediaPicker } from "@/app/(admin)/admin/(sections)/media/media-picker";
 import type { MediaItem } from "@/media";
 
 /** The editor adds a picked image to its media map, so the preview shows it before any save. */

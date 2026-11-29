@@ -1,7 +1,7 @@
 import { Render } from "@puckeditor/core";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getLocales } from "@/locales";
+import { siteLocale } from "@/locales";
 import { getMediaMeta, resolvePageMedia } from "@/media-library";
 import { pageConfig } from "@/puck/config";
 import { getPublishedPage, isRedirect } from "@/puck/published";
@@ -22,16 +22,16 @@ export function generateStaticParams() {
   return [{ slug: "_" }];
 }
 
-type Props = PageProps<"/news/[slug]">;
+type Props = PageProps<"/[lang]/news/[slug]">;
 
-async function loadPost(slug: string) {
-  // shortcut: the default language only; #77 reads the `lang` param.
-  return SLUG_FORMAT.test(slug) ? getPublishedPage((await getLocales()).defaultLocale, slug, "post") : null;
+async function loadPost(lang: string, slug: string) {
+  const locale = SLUG_FORMAT.test(slug) && (await siteLocale(lang));
+  return locale ? getPublishedPage(locale, slug, "post") : null;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const post = await loadPost(slug);
+  const { lang, slug } = await params;
+  const post = await loadPost(lang, slug);
   if (!post || isRedirect(post)) return {};
   // The published root props only: pages.title follows the draft.
   const props = post.data.root.props as Record<string, unknown> | undefined;
@@ -49,8 +49,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function NewsPost({ params }: Props) {
-  const { slug } = await params;
-  const post = await loadPost(slug);
+  const { lang, slug } = await params;
+  const post = await loadPost(lang, slug);
   if (!post) notFound();
   if (isRedirect(post)) permanentRedirect(post.redirectTo);
   const title = post.data.root.props?.title;

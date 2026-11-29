@@ -1,7 +1,7 @@
 import { Render } from "@puckeditor/core";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getLocales } from "@/locales";
+import { siteLocale } from "@/locales";
 import { getMediaMeta, resolvePageMedia } from "@/media-library";
 import { pageConfig } from "@/puck/config";
 import { pageMetadata } from "@/puck/seo";
@@ -27,11 +27,13 @@ export function resolveSlug(slug: string[] | undefined): string | null {
   return slug.length === 1 && SLUG_FORMAT.test(slug[0]) ? slug[0] : null;
 }
 
-type Props = PageProps<"/[[...slug]]">;
+type Props = PageProps<"/[lang]/[[...slug]]">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const slug = resolveSlug((await params).slug);
-  const page = slug ? await getPublishedPage((await getLocales()).defaultLocale, slug) : null;
+  const { lang, slug: segments } = await params;
+  const slug = resolveSlug(segments);
+  const locale = slug && (await siteLocale(lang));
+  const page = slug && locale ? await getPublishedPage(locale, slug) : null;
   if (!slug || !page || isRedirect(page)) return {};
   // The published root props only: pages.title follows the draft.
   const props = page.data.root.props as Record<string, unknown> | undefined;
@@ -48,13 +50,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PublicPage({ params }: Props) {
-  const segments = (await params).slug;
+  const { lang, slug: segments } = await params;
+  const locale = await siteLocale(lang);
   const slug = resolveSlug(segments);
-  if (!slug) notFound();
+  if (!slug || !locale) notFound();
   if (segments?.[0] === "home") permanentRedirect("/");
 
-  // shortcut: the default language only; #77 reads the `lang` param.
-  const page = await getPublishedPage((await getLocales()).defaultLocale, slug);
+  const page = await getPublishedPage(locale, slug);
   if (page && isRedirect(page)) permanentRedirect(page.redirectTo);
   if (page) return <Render config={pageConfig} data={page.data} metadata={{ media: await resolvePageMedia(page.data) }} />;
   if (slug !== "home") notFound();
