@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { allBlocksFixture } from "../src/puck/all-blocks.fixture";
-import { signInAs } from "./helpers";
+import { adminNav, signInAs } from "./helpers";
 
 const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
 const slug = `e2e-page-${crypto.randomUUID().slice(0, 8)}`;
@@ -29,7 +29,7 @@ test("editor-creates-and-saves-draft", async ({ page, context, baseURL }) => {
   await signInAsEditor(context, baseURL!);
 
   await page.goto("/admin");
-  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Pages" }).click();
+  await adminNav(page).getByRole("link", { name: "Pages" }).click();
   await expect(page.getByRole("heading", { name: "Pages" })).toBeVisible();
 
   const form = page.getByRole("form", { name: "New page" });

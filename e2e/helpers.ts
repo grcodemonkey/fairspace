@@ -1,5 +1,5 @@
 import type AxeBuilder from "@axe-core/playwright";
-import { type BrowserContext, expect, type TestInfo } from "@playwright/test";
+import { type BrowserContext, expect, type Page, type TestInfo } from "@playwright/test";
 import type postgres from "postgres";
 
 // A 16×16 red PNG.
@@ -33,3 +33,6 @@ export async function signInAs(sql: postgres.Sql, context: BrowserContext, baseU
   await context.addCookies([{ name: "authjs.session-token", value: token, url: baseURL }]);
   return { id, email };
 }
+
+/** The admin section bar (the page editor has none). */
+export const adminNav = (page: Page) => page.getByRole("navigation", { name: "Admin" });

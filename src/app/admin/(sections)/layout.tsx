@@ -7,12 +7,11 @@ export default function SectionsLayout({ children }: LayoutProps<"/admin">) {
   return (
     <>
       <header className="border-b px-8 py-4">
-        <nav aria-label="Admin" className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          {/* The links depend on the role, which reads cookies: they stream in behind Suspense. */}
-          <Suspense fallback={null}>
-            <AdminNav />
-          </Suspense>
-        </nav>
+        {/* The links depend on the role, which reads cookies: they stream in behind Suspense.
+            The <nav> lives in AdminNav so no empty landmark shows before then. */}
+        <Suspense fallback={<div />}>
+          <AdminNav />
+        </Suspense>
       </header>
       {children}
     </>

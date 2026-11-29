@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, test } from "@playwright/test";
 import postgres from "postgres";
-import { signInAs as seedSession } from "./helpers";
+import { adminNav, signInAs as seedSession } from "./helpers";
 
 const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
 const seeded: string[] = [];
@@ -23,7 +23,6 @@ test.afterAll(async () => {
   await sql.end();
 });
 
-const adminNav = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "Admin" });
 
 test("admin-sees-every-section", async ({ page, context, baseURL }) => {
   await signInAs(context, baseURL!, "admin");

@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, test } from "@playwright/test";
 import postgres from "postgres";
-import { signInAs as seedSession } from "./helpers";
+import { adminNav, signInAs as seedSession } from "./helpers";
 
 const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
 const seeded: string[] = [];
@@ -22,7 +22,7 @@ test("editor-sees-dashboard", async ({ page, context, baseURL }) => {
   const { email } = await signInAs(context, baseURL!, "editor");
   await page.goto("/admin");
   await expect(page.getByText(`Signed in as ${email} · Editor`)).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Admin" });
+  const nav = adminNav(page);
   await expect(nav.getByRole("link", { name: "Pages" })).toBeVisible(); // the bar streams in: wait before counting
   await expect(nav.getByRole("link", { name: "Users" })).toHaveCount(0);
 });
@@ -38,7 +38,7 @@ test("admin-opens-users-page", async ({ page, context, baseURL }) => {
   const { email } = await signInAs(context, baseURL!, "admin");
   await page.goto("/admin");
   await expect(page.getByText(`Signed in as ${email} · Admin`)).toBeVisible();
-  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Users" }).click();
+  await adminNav(page).getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);
   await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
 });
@@ -51,7 +51,7 @@ test("role-change-applies-next-request", async ({ page, context, baseURL }) => {
   await sql`update users set role = 'admin' where id = ${id}`;
   await page.reload();
   await expect(page.getByText(`Signed in as ${email} · Admin`)).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Users" })).toBeVisible();
+  await expect(adminNav(page).getByRole("link", { name: "Users" })).toBeVisible();
 });
 
 test("signed-out-redirected", async ({ page }) => {
