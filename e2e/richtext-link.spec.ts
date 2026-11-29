@@ -25,6 +25,8 @@ test("editor-links-text-and-public-page-has-it", async ({ page, context, baseURL
   await page.goto(`/admin/pages/${id}/edit`);
 
   await page.frameLocator("iframe").first().getByText(TEXT).click();
+  // Puck remounts the side-panel editor just after the canvas click: a selection made before that is lost.
+  await page.waitForTimeout(1500);
   const field = page.getByText(TEXT).last();
   await field.click({ clickCount: 3 });
   // No control is named "Select": the toolbar has labeled buttons only.
@@ -32,22 +34,24 @@ test("editor-links-text-and-public-page-has-it", async ({ page, context, baseURL
   await expect(page.getByRole("button", { name: "Select" })).toHaveCount(0);
 
   const link = page.getByRole("button", { name: "Link", exact: true });
+  // Role queries skip Puck's hidden second copy of the menu; a label query would match both.
+  const address = page.getByRole("textbox", { name: "Address" });
   await link.click();
-  await page.getByLabel("Address").fill("javascript:alert(1)");
+  await address.fill("javascript:alert(1)");
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/must start with https:\/\//)).toBeVisible();
-  await expect(page.locator(".ProseMirror a")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /must start with https:/ })).toBeVisible();
+  await expect(page.locator(".ProseMirror:visible a")).toHaveCount(0);
 
-  await page.getByLabel("Address").fill("https://example.org/a");
+  await address.fill("https://example.org/a");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".ProseMirror a").last()).toHaveAttribute("href", "https://example.org/a");
+  await expect(page.locator(".ProseMirror:visible a").last()).toHaveAttribute("href", "https://example.org/a");
 
   // Edit: the form opens with the current address.
   await link.click();
-  await expect(page.getByLabel("Address")).toHaveValue("https://example.org/a");
-  await page.getByLabel("Address").fill("https://example.org/b");
+  await expect(address).toHaveValue("https://example.org/a");
+  await address.fill("https://example.org/b");
   await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.locator(".ProseMirror a").last()).toHaveAttribute("href", "https://example.org/b");
+  await expect(page.locator(".ProseMirror:visible a").last()).toHaveAttribute("href", "https://example.org/b");
 
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Published$/ })).toBeVisible();
@@ -57,8 +61,9 @@ test("editor-links-text-and-public-page-has-it", async ({ page, context, baseURL
   // Remove.
   await page.goto(`/admin/pages/${id}/edit`);
   await page.frameLocator("iframe").first().getByText(TEXT).click();
+  await page.waitForTimeout(1500); // the same remount
   await page.getByText(TEXT).last().click({ clickCount: 3 });
   await link.click();
   await page.getByRole("button", { name: "Remove link" }).click();
-  await expect(page.locator(".ProseMirror a")).toHaveCount(0);
+  await expect(page.locator(".ProseMirror:visible a")).toHaveCount(0);
 });
