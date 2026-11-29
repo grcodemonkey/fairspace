@@ -1,7 +1,7 @@
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
-import { signInAs } from "./helpers";
+import { signInAs, pageKey } from "./helpers";
 
 // #14: Image, Image + text and Card grid in the editor and on the public page.
 const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
@@ -40,8 +40,8 @@ const blocks = (image: string) => [
 ];
 
 async function publish(slug: string, data: object) {
-  const [page] = await sql`insert into pages (id, title, slug, draft)
-    values (${crypto.randomUUID()}, 'Media', ${slug}, ${sql.json(data)}) returning id`;
+  const [page] = await sql`insert into pages (id, "translationGroupId", locale, title, slug, draft)
+    values (${pageKey(sql)}, 'Media', ${slug}, ${sql.json(data)}) returning id`;
   const [rev] = await sql`insert into page_revisions (id, "pageId", data)
     values (${crypto.randomUUID()}, ${page.id}, ${sql.json(data)}) returning id`;
   await sql`update pages set "publishedRevisionId" = ${rev.id} where id = ${page.id}`;
@@ -106,8 +106,8 @@ test("media-blocks-editor", async ({ page, context, baseURL }) => {
     { type: "Image", props: { id: "Image-1", image: null, caption: "" } },
     { type: "CardGrid", props: { id: "CardGrid-1", cards: [{ image: null, title: "Volunteer", text: "", href: "" }] } },
   ]);
-  const [{ id }] = await sql`insert into pages (id, title, slug, draft)
-    values (${crypto.randomUUID()}, 'Media editor', ${editorSlug}, ${sql.json(draft)}) returning id`;
+  const [{ id }] = await sql`insert into pages (id, "translationGroupId", locale, title, slug, draft)
+    values (${pageKey(sql)}, 'Media editor', ${editorSlug}, ${sql.json(draft)}) returning id`;
   await page.goto(`/admin/pages/${id}/edit`);
   const preview = page.frameLocator("iframe").first();
 

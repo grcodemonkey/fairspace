@@ -1,6 +1,6 @@
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import postgres from "postgres";
-import { adminNav, signInAs } from "./helpers";
+import { adminNav, signInAs, pageKey } from "./helpers";
 
 // One menu is built, then read; the tests run in order. The menu is site-wide: afterAll empties it.
 test.describe.configure({ mode: "serial" });
@@ -15,7 +15,7 @@ let secretId = "";
 test.beforeAll(async () => {
   for (const [i, [name, title]] of Object.entries(titles).entries()) {
     const draft = { root: { props: { title } }, content: [] };
-    const [{ id }] = await sql`insert into pages (id, slug, title, draft) values (${crypto.randomUUID()}, ${slugs[i]}, ${title}, ${sql.json(draft)}) returning id`;
+    const [{ id }] = await sql`insert into pages (id, "translationGroupId", locale, slug, title, draft) values (${pageKey(sql)}, ${slugs[i]}, ${title}, ${sql.json(draft)}) returning id`;
     if (name === "secret") secretId = id;
     else {
       const [rev] = await sql`insert into page_revisions (id, "pageId", data) values (${crypto.randomUUID()}, ${id}, ${sql.json(draft)}) returning id`;

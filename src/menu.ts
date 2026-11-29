@@ -50,29 +50,30 @@ function toTree<T>(rows: Row[], map: (row: Row) => T): (T & { children: T[] })[]
     .map((top) => ({ ...map(top), children: rows.filter((row) => row.parentId === top.id).map(map) }));
 }
 
-/** All saved items for the admin editor, including links to unpublished pages. Admin code only. */
-export async function getMenuForEdit() {
+/** One language's saved items for the admin editor, including links to unpublished pages. Admin code only. */
+export async function getMenuForEdit(locale: string) {
   const db = getDb();
   const [rows, pageList] = await Promise.all([
-    db.select().from(menuItems).orderBy(asc(menuItems.position)),
+    db.select().from(menuItems).where(eq(menuItems.locale, locale)).orderBy(asc(menuItems.position)),
     db
       .select({ id: pages.id, title: pages.title, published: pages.publishedRevisionId })
       .from(pages)
-      .where(eq(pages.kind, "page")) // news posts are not in the picker; a menu can link one by URL
+      // News posts are not in the picker; a menu can link one by URL. The picker lists that language's pages only.
+      .where(and(eq(pages.locale, locale), eq(pages.kind, "page")))
       .orderBy(asc(pages.title)),
   ]);
   const items: MenuInputItem[] = toTree(rows, ({ label, pageId, url }) => ({ label, pageId, url, children: [] }));
   return { items, pages: pageList.map(({ id, title, published }) => ({ id, title, published: !!published })) };
 }
 
-/** The public menu. Items whose page is not live are left out, with all their children. */
-export async function getMenu(): Promise<MenuLinkItem[]> {
+/** One language's public menu. Items whose page is not live are left out, with all their children. */
+export async function getMenu(locale: string): Promise<MenuLinkItem[]> {
   // `next build` prerenders the site layout with no env vars. At run time a missing DATABASE_URL breaks every page.
   if (!process.env.DATABASE_URL) return [];
-  return loadMenu();
+  return loadMenu(locale);
 }
 
-async function loadMenu(): Promise<MenuLinkItem[]> {
+async function loadMenu(locale: string): Promise<MenuLinkItem[]> {
   "use cache";
   cacheLife("max");
   cacheTag(MENU_TAG);
@@ -81,6 +82,7 @@ async function loadMenu(): Promise<MenuLinkItem[]> {
     .from(menuItems)
     // Pages only: an item that points at a news post is hidden like an unpublished page.
     .leftJoin(pages, and(eq(pages.id, menuItems.pageId), eq(pages.kind, "page")))
+    .where(eq(menuItems.locale, locale))
     .orderBy(asc(menuItems.position));
   const hrefs = new Map<string, string>();
   for (const { item, slug, published } of rows) {

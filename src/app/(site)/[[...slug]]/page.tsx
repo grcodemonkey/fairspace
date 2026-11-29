@@ -1,6 +1,7 @@
 import { Render } from "@puckeditor/core";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
+import { getLocales } from "@/locales";
 import { getMediaMeta, resolvePageMedia } from "@/media-library";
 import { pageConfig } from "@/puck/config";
 import { pageMetadata } from "@/puck/seo";
@@ -30,7 +31,7 @@ type Props = PageProps<"/[[...slug]]">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const slug = resolveSlug((await params).slug);
-  const page = slug ? await getPublishedPage(slug) : null;
+  const page = slug ? await getPublishedPage((await getLocales()).defaultLocale, slug) : null;
   if (!slug || !page || isRedirect(page)) return {};
   // The published root props only: pages.title follows the draft.
   const props = page.data.root.props as Record<string, unknown> | undefined;
@@ -52,7 +53,8 @@ export default async function PublicPage({ params }: Props) {
   if (!slug) notFound();
   if (segments?.[0] === "home") permanentRedirect("/");
 
-  const page = await getPublishedPage(slug);
+  // shortcut: the default language only; #77 reads the `lang` param.
+  const page = await getPublishedPage((await getLocales()).defaultLocale, slug);
   if (page && isRedirect(page)) permanentRedirect(page.redirectTo);
   if (page) return <Render config={pageConfig} data={page.data} metadata={{ media: await resolvePageMedia(page.data) }} />;
   if (slug !== "home") notFound();

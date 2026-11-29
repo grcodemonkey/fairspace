@@ -5,10 +5,11 @@ import type { Session } from "next-auth";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { auth } from "@/auth";
 import { getDb } from "@/db";
+import { enPage } from "@/db/fixtures";
 import { pageRevisions, pages, slugRedirects, users } from "@/db/schema";
 import { allBlocksFixture } from "@/puck/all-blocks.fixture";
 import { lockSlugs } from "@/puck/publish";
-import { getPublishedPage, pageTag } from "@/puck/published";
+import { getPublishedPage, groupTag, pageTag } from "@/puck/published";
 import { SITEMAP_TAG } from "@/sitemap";
 import { changeSlug, createPage, publishPage, restoreRevision, saveDraft, setPostDate, unpublishPage } from "./actions";
 
@@ -52,7 +53,7 @@ const signedInAsAdmin = () =>
 async function insertPage(name: string) {
   const [row] = await getDb()
     .insert(pages)
-    .values({ title: name, slug: slug(name), draft: { root: { props: { title: name } }, content: [] } })
+    .values({ ...enPage(), title: name, slug: slug(name), draft: { root: { props: { title: name } }, content: [] } })
     .returning();
   return row;
 }
@@ -172,6 +173,8 @@ test("create-page-redirects-to-editor", async () => {
   });
   const [row] = await getDb().select().from(pages).where(eq(pages.slug, s));
   expect(row).toMatchObject({ title: "About us", draft: { root: { props: { title: "About us" } }, content: [] } });
+  // A new page is in the default language and starts its own translation group.
+  expect(row).toMatchObject({ locale: "en", translationGroupId: row.id });
 });
 
 test("create-page-duplicate-slug-error", async () => {
@@ -193,7 +196,7 @@ test("create-page-bad-slug-error", async () => {
 test("slug-unique-in-db", async () => {
   const page = await insertPage("unique");
   await expect(
-    getDb().insert(pages).values({ title: "x", slug: page.slug, draft: newDraft }),
+    getDb().insert(pages).values({ ...enPage(), title: "x", slug: page.slug, draft: newDraft }),
   ).rejects.toMatchObject({ cause: { code: "23505" } });
 });
 
@@ -237,14 +240,14 @@ test("publish-home-first-time-invalidates", async () => {
   // `home` is unique: reuse the test DB's row if another test made one, and delete it only if this test made it.
   const [created] = await getDb()
     .insert(pages)
-    .values({ title: "Home", slug: "home", draft: doc("Home") })
+    .values({ ...enPage(), title: "Home", slug: "home", draft: doc("Home") })
     .onConflictDoNothing()
     .returning();
   const [home] = await getDb().select().from(pages).where(eq(pages.slug, "home"));
   try {
     await getDb().update(pages).set({ publishedRevisionId: null }).where(eq(pages.id, home.id));
     await expect(publishPage(home.id, doc("Welcome"))).resolves.toEqual({ ok: true });
-    expect(updateTag).toHaveBeenCalledWith(pageTag("home"));
+    expect(updateTag).toHaveBeenCalledWith(pageTag("en", "home"));
   } finally {
     if (created) await getDb().delete(pages).where(eq(pages.id, created.id));
   }
@@ -259,8 +262,9 @@ test("publish-goes-live", async () => {
   expect(revision).toMatchObject({ data: doc("Live title"), createdBy: editorId });
   const saved = await reload(page.id);
   expect(saved).toMatchObject({ publishedRevisionId: revision.id, draft: doc("Live title"), title: "Live title" });
-  expect(await getPublishedPage(page.slug)).toMatchObject({ data: doc("Live title") });
-  expect(updateTag).toHaveBeenCalledWith(pageTag(page.slug));
+  expect(await getPublishedPage("en", page.slug)).toMatchObject({ data: doc("Live title") });
+  expect(updateTag).toHaveBeenCalledWith(pageTag("en", page.slug));
+  expect(updateTag).toHaveBeenCalledWith(groupTag(page.translationGroupId));
   expect(updateTag).toHaveBeenCalledWith(SITEMAP_TAG);
 });
 
@@ -314,7 +318,7 @@ test("restore-admin-copies-revision", async () => {
   expect(revisions).toHaveLength(3);
   expect(revisions[2]).toMatchObject({ data: doc("One"), createdBy: adminId });
   expect(await reload(page.id)).toMatchObject({ publishedRevisionId: revisions[2].id, draft: doc("One"), title: "One" });
-  expect(updateTag).toHaveBeenCalledWith(pageTag(page.slug));
+  expect(updateTag).toHaveBeenCalledWith(pageTag("en", page.slug));
 });
 
 test("restore-live-revision-refused", async () => {
@@ -374,9 +378,9 @@ test("unpublish-takes-page-offline", async () => {
   vi.mocked(updateTag).mockClear();
   await expect(unpublishPage({}, idForm(page.id))).resolves.toEqual({});
   expect((await reload(page.id)).publishedRevisionId).toBeNull();
-  expect(await getPublishedPage(page.slug)).toBeNull();
+  expect(await getPublishedPage("en", page.slug)).toBeNull();
   expect(await revisionsOf(page.id)).toHaveLength(1);
-  expect(updateTag).toHaveBeenCalledWith(pageTag(page.slug));
+  expect(updateTag).toHaveBeenCalledWith(pageTag("en", page.slug));
   expect(updateTag).toHaveBeenCalledWith(SITEMAP_TAG);
 });
 
@@ -396,7 +400,7 @@ const postForm = (title: string, slug: string, kind = "post") => {
 async function insertPost(name: string) {
   const [row] = await getDb()
     .insert(pages)
-    .values({ kind: "post", title: name, slug: slug(name), draft: doc(name) })
+    .values({ ...enPage(), kind: "post", title: name, slug: slug(name), draft: doc(name) })
     .returning();
   return row;
 }
@@ -453,7 +457,7 @@ test("set-post-date", async () => {
   signedInAsEditor();
   await expect(setPostDate({}, dateForm(post.id, "2026-01-15"))).resolves.toEqual({ message: "Saved" });
   expect((await reload(post.id)).publishedAt).toEqual(new Date("2026-01-15T00:00:00Z"));
-  expect(updateTag).toHaveBeenCalledWith(pageTag(post.slug));
+  expect(updateTag).toHaveBeenCalledWith(pageTag("en", post.slug));
   const today = new Date().toISOString().slice(0, 10);
   await expect(setPostDate({}, dateForm(post.id, today))).resolves.toEqual({ message: "Saved" });
   expect((await reload(post.id)).publishedAt).toEqual(new Date(`${today}T00:00:00Z`));
@@ -490,9 +494,9 @@ test("rename-adds-redirect", async () => {
   const next = slug("rename-b");
   await expect(changeSlug({}, renameForm(page.id, next))).resolves.toEqual({ message: "Saved" });
   expect((await reload(page.id)).slug).toBe(next);
-  expect(await getPublishedPage(page.slug)).toEqual({ redirectTo: `/${next}` });
-  expect(updateTag).toHaveBeenCalledWith(pageTag(page.slug));
-  expect(updateTag).toHaveBeenCalledWith(pageTag(next));
+  expect(await getPublishedPage("en", page.slug)).toEqual({ redirectTo: `/${next}` });
+  expect(updateTag).toHaveBeenCalledWith(pageTag("en", page.slug));
+  expect(updateTag).toHaveBeenCalledWith(pageTag("en", next));
 });
 
 test("rename-twice-no-chain", async () => {
@@ -501,8 +505,8 @@ test("rename-twice-no-chain", async () => {
   const c = slug("chain-c");
   await changeSlug({}, renameForm(a.id, b));
   await changeSlug({}, renameForm(a.id, c));
-  expect(await getPublishedPage(a.slug)).toEqual({ redirectTo: `/${c}` });
-  expect(await getPublishedPage(b)).toEqual({ redirectTo: `/${c}` });
+  expect(await getPublishedPage("en", a.slug)).toEqual({ redirectTo: `/${c}` });
+  expect(await getPublishedPage("en", b)).toEqual({ redirectTo: `/${c}` });
 });
 
 test("rename-back-own-slug", async () => {
@@ -522,7 +526,7 @@ test("rename-refuses-format-reserved-home", async () => {
   expect(await redirectSlugs(page.id)).toEqual([]);
   // The home page cannot move away from `home`.
   const [home] = await getDb().select().from(pages).where(eq(pages.slug, "home"));
-  const created = home ?? (await getDb().insert(pages).values({ title: "Home", slug: "home", draft: newDraft }).returning())[0];
+  const created = home ?? (await getDb().insert(pages).values({ ...enPage(), title: "Home", slug: "home", draft: newDraft }).returning())[0];
   await expect(changeSlug({}, renameForm(created.id, slug("not-home")))).resolves.toEqual({
     error: "The home page address cannot change.",
   });
@@ -559,8 +563,8 @@ test("post-rename-keeps-news-prefix", async () => {
   const next = slug("renamed-post");
   await changeSlug({}, renameForm(post.id, next));
   expect((await reload(post.id)).kind).toBe("post");
-  expect(await getPublishedPage(post.slug, "post")).toEqual({ redirectTo: `/news/${next}` });
-  expect(await getPublishedPage(post.slug)).toBeNull(); // an old post slug is not a page address
+  expect(await getPublishedPage("en", post.slug, "post")).toEqual({ redirectTo: `/news/${next}` });
+  expect(await getPublishedPage("en", post.slug)).toBeNull(); // an old post slug is not a page address
 });
 
 test("editor-may-rename", async () => {
@@ -600,7 +604,7 @@ test("create-waits-for-slug-lock", async () => {
     await lockSlugs(tx);
     pending = createPage({}, form("Racer", target));
     await new Promise((resolve) => setTimeout(resolve, 300));
-    await tx.insert(slugRedirects).values({ slug: target, pageId: owner.id });
+    await tx.insert(slugRedirects).values({ locale: "en", slug: target, pageId: owner.id });
   });
   await expect(pending).resolves.toMatchObject({ error: "That slug is in use." });
   expect(await getDb().select().from(pages).where(eq(pages.slug, target))).toHaveLength(0);

@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
-import { adminNav } from "./helpers";
+import { adminNav, pageKey } from "./helpers";
 
 // Full Chromium in new headless mode: the default headless shell has no PDF viewer and downloads PDFs.
 test.use({ channel: "chromium" });
@@ -133,7 +133,7 @@ test("delete-in-use-refused", async ({ page, context, baseURL }) => {
   const { row, id } = await upload(page, unique("png"));
   const pageId = crypto.randomUUID();
   const draft = { content: [{ type: "Image", props: { id: "b1", media: id } }], root: { props: {} } };
-  await sql`insert into pages (id, slug, title, draft) values (${pageId}, ${`t-${pageId}`}, 'About us', ${sql.json(draft)})`;
+  await sql`insert into pages (id, "translationGroupId", locale, slug, title, draft) values (${pageKey(sql, pageId)}, ${`t-${pageId}`}, 'About us', ${sql.json(draft)})`;
   seededPages.push(pageId);
   page.once("dialog", (dialog) => dialog.accept());
   await row.getByRole("button", { name: "Delete" }).click();

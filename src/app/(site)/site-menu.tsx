@@ -1,3 +1,4 @@
+import { getLocales } from "@/locales";
 import { getMenu } from "@/menu";
 import { MenuLink, SubMenu } from "./menu-link";
 
@@ -7,7 +8,7 @@ const link = "inline-block py-2 hover:underline aria-[current=page]:font-semibol
 // <details> gives the toggle its keyboard and expanded state with no client JS.
 // shortcut: no close on Escape or outside click; add a small client handler if users ask for it.
 export async function SiteMenu() {
-  const items = await getMenu();
+  const items = await getMenu((await getLocales()).defaultLocale); // #77 reads the `lang` param
   if (items.length === 0) return null;
   return (
     <nav aria-label="Main" className="w-full md:w-auto">

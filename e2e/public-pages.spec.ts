@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
+import { pageKey } from "./helpers";
 import { BRAND_DEFAULTS } from "../src/brand";
 
 const { siteName } = BRAND_DEFAULTS;
@@ -16,8 +17,8 @@ const doc = (title: string, props: object = {}) => ({ root: { props: { title, ..
 
 test.beforeAll(async () => {
   for (const slug of [published, draftOnly]) {
-    await sql`insert into pages (id, title, slug, draft)
-      values (${crypto.randomUUID()}, ${"Draft title " + run}, ${slug}, ${sql.json(doc("Draft title " + run))})`;
+    await sql`insert into pages (id, "translationGroupId", locale, title, slug, draft)
+      values (${pageKey(sql)}, ${"Draft title " + run}, ${slug}, ${sql.json(doc("Draft title " + run))})`;
   }
   // Publish by hand until #12 adds a publish action.
   const [rev] = await sql`insert into page_revisions (id, "pageId", data)
@@ -33,8 +34,8 @@ test.beforeAll(async () => {
     [seoUnknownSlug, { socialImage: crypto.randomUUID() }],
   ] as const;
   for (const [slug, props] of seoPages) {
-    await sql`insert into pages (id, title, slug, draft)
-      values (${crypto.randomUUID()}, 'SEO', ${slug}, ${sql.json(doc("SEO", props))})`;
+    await sql`insert into pages (id, "translationGroupId", locale, title, slug, draft)
+      values (${pageKey(sql)}, 'SEO', ${slug}, ${sql.json(doc("SEO", props))})`;
     const [seoRev] = await sql`insert into page_revisions (id, "pageId", data)
       select ${crypto.randomUUID()}, id, ${sql.json(doc("SEO " + run, props))} from pages where slug = ${slug} returning id`;
     await sql`update pages set "publishedRevisionId" = ${seoRev.id} where slug = ${slug}`;

@@ -19,8 +19,8 @@ export type NewsPost = {
   publishedAt: Date;
 };
 
-/** One page (1-based) of published posts, newest first. The text comes from the published root props, never pages.title (the draft). */
-export async function getNewsPage(n: number): Promise<{ posts: NewsPost[]; hasOlder: boolean }> {
+/** One page (1-based) of one language's published posts, newest first. The text comes from the published root props, never pages.title (the draft). */
+export async function getNewsPage(locale: string, n: number): Promise<{ posts: NewsPost[]; hasOlder: boolean }> {
   "use cache";
   cacheLife("max");
   cacheTag(NEWS_TAG);
@@ -35,7 +35,7 @@ export async function getNewsPage(n: number): Promise<{ posts: NewsPost[]; hasOl
       pageRevisions,
       and(eq(pageRevisions.id, pages.publishedRevisionId), eq(pageRevisions.pageId, pages.id)),
     )
-    .where(and(eq(pages.kind, "post"), isNotNull(pages.publishedAt)))
+    .where(and(eq(pages.locale, locale), eq(pages.kind, "post"), isNotNull(pages.publishedAt)))
     // id last: a stable order, so a post never shows on two pages.
     .orderBy(sql`${pages.publishedAt} desc nulls last`, desc(pages.createdAt), pages.id) // nulls last: matches the index
     .limit(NEWS_PAGE_SIZE + 1)

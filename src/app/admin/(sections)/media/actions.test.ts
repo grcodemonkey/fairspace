@@ -5,6 +5,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { updateTag } from "next/cache";
 import { getDb } from "@/db";
+import { enPage } from "@/db/fixtures";
 import { media, pageRevisions, pages, users } from "@/db/schema";
 import { requireUser } from "@/guards";
 import { ALT_MAX, MAX_BYTES } from "@/media";
@@ -236,7 +237,7 @@ test.each(["draft", "published", "old-revision"] as const)("delete-refused-when-
   const title = `Uses media ${where}`;
   const [page] = await getDb()
     .insert(pages)
-    .values({ slug: `t-${crypto.randomUUID()}`, title, draft: where === "draft" ? using : empty })
+    .values({ ...enPage(), slug: `t-${crypto.randomUUID()}`, title, draft: where === "draft" ? using : empty })
     .returning();
   pageIds.push(page.id);
   if (where !== "draft") {

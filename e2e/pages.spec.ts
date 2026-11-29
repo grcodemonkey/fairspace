@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { allBlocksFixture } from "../src/puck/all-blocks.fixture";
-import { adminNav, signInAs } from "./helpers";
+import { adminNav, signInAs, pageKey } from "./helpers";
 
 const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
 const slug = `e2e-page-${crypto.randomUUID().slice(0, 8)}`;
@@ -56,8 +56,8 @@ test("editor-creates-and-saves-draft", async ({ page, context, baseURL }) => {
 test("editor-seo-fields-save", async ({ page, context, baseURL }) => {
   await signInAsEditor(context, baseURL!);
   const [{ id }] = await sql`
-    insert into pages (id, title, slug, draft)
-    values (${crypto.randomUUID()}, 'SEO page', ${seoSlug}, ${sql.json({ root: { props: { title: "SEO page" } }, content: [] })})
+    insert into pages (id, "translationGroupId", locale, title, slug, draft)
+    values (${pageKey(sql)}, 'SEO page', ${seoSlug}, ${sql.json({ root: { props: { title: "SEO page" } }, content: [] })})
     returning id`;
   await page.goto(`/admin/pages/${id}/edit`);
   const status = page.getByRole("status").filter({ hasText: /Saved|at most 300/ });
@@ -80,8 +80,8 @@ test("editor-shows-all-blocks", async ({ page, context, baseURL }) => {
   await signInAsEditor(context, baseURL!);
   const draft = allBlocksFixture();
   const [{ id }] = await sql`
-    insert into pages (id, title, slug, draft)
-    values (${crypto.randomUUID()}, 'All blocks', ${blocksSlug}, ${sql.json(JSON.parse(JSON.stringify(draft)))})
+    insert into pages (id, "translationGroupId", locale, title, slug, draft)
+    values (${pageKey(sql)}, 'All blocks', ${blocksSlug}, ${sql.json(JSON.parse(JSON.stringify(draft)))})
     returning id`;
 
   // The frame-src CSP must not block Puck's own preview iframe.
@@ -101,8 +101,8 @@ test("editor-warns-heading", async ({ page, context, baseURL }) => {
   const hero = (id: string) => ({ type: "Hero", props: { id, title: id, level: "h1" } });
   const draft = { root: { props: { title: "Two H1" } }, content: [hero("hero-a"), hero("hero-b")] };
   const [{ id }] = await sql`
-    insert into pages (id, title, slug, draft)
-    values (${crypto.randomUUID()}, 'Two H1', ${h1Slug}, ${sql.json(draft)})
+    insert into pages (id, "translationGroupId", locale, title, slug, draft)
+    values (${pageKey(sql)}, 'Two H1', ${h1Slug}, ${sql.json(draft)})
     returning id`;
 
   await page.goto(`/admin/pages/${id}/edit`);

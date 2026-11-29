@@ -2,6 +2,7 @@
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, expect, test, vi } from "vitest";
 import { getDb } from "@/db";
+import { enPage, withTestLocale } from "@/db/fixtures";
 import { pageRevisions, pages } from "@/db/schema";
 import { buildRss, getNewsPage, NEWS_PAGE_SIZE } from "./news";
 
@@ -18,7 +19,7 @@ async function insertPost(name: string, publishedAt: Date | null, opts: { kind?:
   slugs.push(slug);
   const [row] = await getDb()
     .insert(pages)
-    .values({ kind: opts.kind ?? "post", title: "Row title", slug, draft: doc(opts.draftTitle ?? "Draft"), publishedAt })
+    .values({ ...enPage(), kind: opts.kind ?? "post", title: "Row title", slug, draft: doc(opts.draftTitle ?? "Draft"), publishedAt })
     .returning();
   if (publishedAt) {
     const [rev] = await getDb().insert(pageRevisions).values({ pageId: row.id, data: doc(`Live ${name}`, `About ${name}`) }).returning();
@@ -41,15 +42,29 @@ test("news-order-filter-and-paging", async () => {
   const older: string[] = [];
   for (let i = 1; i <= NEWS_PAGE_SIZE; i++) older.push(await insertPost(`older-${i}`, day(19 - i)));
 
-  const first = await getNewsPage(1);
+  const first = await getNewsPage("en", 1);
   expect(first.posts.map((p) => p.slug)).toEqual([sameB, sameA, ...older.slice(0, NEWS_PAGE_SIZE - 2)]);
   expect(first.hasOlder).toBe(true);
   // The published revision, not the draft or pages.title.
   expect(first.posts[0]).toMatchObject({ title: "Live same-b", description: "About same-b", image: null, publishedAt: day(20) });
 
-  const second = await getNewsPage(2);
+  const second = await getNewsPage("en", 2);
   expect(second.posts.slice(0, 2).map((p) => p.slug)).toEqual(older.slice(NEWS_PAGE_SIZE - 2));
 });
+
+test("news-other-locale-left-out", () =>
+  withTestLocale(async (code) => {
+    const slug = `elsewhere-${run}`;
+    const data = doc("Elsewhere");
+    const [row] = await getDb()
+      .insert(pages)
+      .values({ ...enPage(code), kind: "post", title: slug, slug, draft: data, publishedAt: new Date(Date.UTC(2099, 1, 1)) })
+      .returning();
+    const [rev] = await getDb().insert(pageRevisions).values({ pageId: row.id, data }).returning();
+    await getDb().update(pages).set({ publishedRevisionId: rev.id }).where(eq(pages.id, row.id));
+    expect((await getNewsPage(code, 1)).posts.map((p) => p.slug)).toEqual([slug]);
+    expect((await getNewsPage("en", 1)).posts.map((p) => p.slug)).not.toContain(slug);
+  }));
 
 test("rss-hostile-text-parses", () => {
   // Lone surrogates are dropped; a valid pair (an emoji) stays.

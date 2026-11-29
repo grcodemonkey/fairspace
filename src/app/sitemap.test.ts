@@ -9,6 +9,7 @@ vi.mock("@/sitemap", async (importOriginal) => ({
   getSitemapEntries: async () => [],
 }));
 vi.mock("@/news", () => ({ getNewsPage: vi.fn() }));
+vi.mock("@/locales", () => ({ getLocales: async () => ({ locales: [], defaultLocale: "en" }) }));
 
 afterEach(() => vi.unstubAllEnvs());
 
