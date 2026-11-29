@@ -20,7 +20,7 @@ export const RichText: ComponentConfig<RichTextProps> = {
         codeBlock: false,
         horizontalRule: false,
         // Same tab: no unannounced new window.
-        link: { HTMLAttributes: { target: null, rel: null }, isAllowedUri: (url: string) => isSafeHref(url) },
+        link: { HTMLAttributes: { target: null, rel: null }, isAllowedUri: isSafeHref },
       },
     },
   },

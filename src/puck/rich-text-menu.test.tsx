@@ -41,6 +41,8 @@ test.each(["javascript:alert(1)", "data:text/html,x", "example.org"])("refuses-%
   type(value);
   fireEvent.keyDown(screen.getByLabelText("Address"), { key: "Enter" });
   expect(screen.getByRole("status").textContent).toContain("must start with https://");
+  expect(screen.getByLabelText("Address").getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByLabelText("Address").getAttribute("aria-describedby")).toBe("puck-link-hint");
   expect(calls).toEqual([]);
   expect(onClose).not.toHaveBeenCalled();
 });
@@ -70,4 +72,9 @@ test("empty-selection-asks-for-text", () => {
   fireEvent.click(screen.getByRole("button", { name: "Apply" }));
   expect(screen.getByRole("status").textContent).toContain("Select the text");
   expect(calls).toEqual([]);
+});
+
+test("hint-described-only-when-it-has-text", () => {
+  render(<LinkForm editor={fakeEditor().editor} onClose={() => {}} />);
+  expect(screen.getByLabelText("Address").hasAttribute("aria-describedby")).toBe(false);
 });

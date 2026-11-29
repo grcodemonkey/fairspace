@@ -31,39 +31,38 @@ export function RichTextToolbar({ editor }: MenuProps) {
     />
   );
   return (
-    <>
-      <RichTextMenu>
-        <RichTextMenu.Group>
-          {heading(2)}
-          {heading(3)}
-          {heading(4)}
-        </RichTextMenu.Group>
-        <RichTextMenu.Group>
-          <RichTextMenu.Bold />
-          <RichTextMenu.Italic />
-          <RichTextMenu.Control
-            icon={<LinkIcon />}
-            title="Link"
-            active={editor?.isActive("link")}
-            disabled={!editor}
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpen(!open);
-            }}
-          />
-        </RichTextMenu.Group>
-        <RichTextMenu.Group>
-          <RichTextMenu.BulletList />
-          <RichTextMenu.OrderedList />
-        </RichTextMenu.Group>
-        <RichTextMenu.Group>
-          <RichTextMenu.AlignLeft />
-          <RichTextMenu.AlignCenter />
-          <RichTextMenu.AlignRight />
-        </RichTextMenu.Group>
-      </RichTextMenu>
+    <RichTextMenu>
+      <RichTextMenu.Group>
+        {heading(2)}
+        {heading(3)}
+        {heading(4)}
+      </RichTextMenu.Group>
+      <RichTextMenu.Group>
+        <RichTextMenu.Bold />
+        <RichTextMenu.Italic />
+        <RichTextMenu.Control
+          icon={<LinkIcon />}
+          title="Link"
+          active={editor?.isActive("link")}
+          disabled={!editor}
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen(!open);
+          }}
+        />
+      </RichTextMenu.Group>
+      <RichTextMenu.Group>
+        <RichTextMenu.BulletList />
+        <RichTextMenu.OrderedList />
+      </RichTextMenu.Group>
+      <RichTextMenu.Group>
+        <RichTextMenu.AlignLeft />
+        <RichTextMenu.AlignCenter />
+        <RichTextMenu.AlignRight />
+      </RichTextMenu.Group>
+      {/* Inside the menu root: Puck drops its rich text state when focus leaves [data-puck-rte-menu]. */}
       {open && editor && <LinkForm editor={editor} onClose={() => setOpen(false)} />}
-    </>
+    </RichTextMenu>
   );
 }
 

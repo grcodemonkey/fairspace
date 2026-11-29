@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import type { MediaMap } from "@/media";
 import { allBlocksFixture, FIXTURE_MEDIA_ID } from "./all-blocks.fixture";
 import { pageConfig } from "./config";
+import { isSafeHref } from "./safe-href";
 import { parsePageData } from "./validate";
 
 // prerender (not renderToString) waits for Suspense, so the lazy rich-text render runs instead of the fallback.
@@ -106,4 +107,10 @@ test("hero-background-is-decorative", async () => {
   const html = await renderHtml(data, bike("A bike"));
   expect(html).toMatch(/<section class="[^"]*text-white[^"]*"><img [^>]*alt=""/);
   expect(html).toContain("bg-black/60");
+});
+
+// The editor's own link checks (paste, autolink) refuse what the Link form refuses.
+test("rich-text-links-use-isSafeHref", () => {
+  const field = pageConfig.components.RichText.fields!.body as { options: { link: { isAllowedUri: unknown } } };
+  expect(field.options.link.isAllowedUri).toBe(isSafeHref);
 });
