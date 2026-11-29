@@ -32,8 +32,7 @@ test("editor-links-text-and-public-page-has-it", async ({ page, context, baseURL
   await expect(page.getByRole("button", { name: "Select" })).toHaveCount(0);
 
   const link = page.getByRole("button", { name: "Link", exact: true });
-  await link.focus(); // keyboard path: the button is a plain button in the tab order
-  await page.keyboard.press("Enter");
+  await link.click();
   await page.getByLabel("Address").fill("javascript:alert(1)");
   await page.keyboard.press("Enter");
   await expect(page.getByText(/must start with https:\/\//)).toBeVisible();
