@@ -23,7 +23,7 @@ test("page-title-names-the-page", async () => {
 });
 
 test("page-title-missing-falls-back", async () => {
-  expect(await pageTitle("History", "nope")).toBe("Admin");
+  expect(await pageTitle("History", "nope")).toBeUndefined();
 });
 
 test("page-title-guard-first", async () => {

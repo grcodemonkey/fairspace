@@ -115,7 +115,9 @@ async function History({ params, kind }: { params: Promise<{ id: string }>; kind
               const live = revision.id === page.publishedRevisionId;
               return (
                 <tr key={revision.id} className="border-t align-top">
-                  <td className="pr-8 py-2"><LocalDate date={revision.createdAt} /></td>
+                  <td className="pr-8 py-2">
+                    <LocalDate date={revision.createdAt} />
+                  </td>
                   <td className="pr-8 py-2">{revision.author}</td>
                   <td className="pr-8 py-2">{revision.title}</td>
                   <td className="py-2">
