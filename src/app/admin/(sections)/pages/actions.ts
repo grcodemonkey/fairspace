@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { pageRevisions, pages, slugRedirects } from "@/db/schema";
 import { requireAdmin, requireUser } from "@/guards";
+import { getLocales } from "@/locales";
 import { goLive, invalidatePage, lockPage, lockSlugs } from "@/puck/publish";
 import { normalizeSlug, slugError } from "@/puck/slug";
 import { PageDataError, parsePageData } from "@/puck/validate";
@@ -16,6 +17,13 @@ export type CreatePageState = { error?: string; title?: string; slug?: string };
 // Drizzle wraps the driver error, so the Postgres code is on `cause`.
 const isUniqueViolation = (error: unknown) =>
   (error as { cause?: { code?: string } })?.cause?.code === "23505" || (error as { code?: string })?.code === "23505";
+
+// The invalidatePage target of a locked page row.
+const live = (page: { locale: string; slug: string; translationGroupId: string }) => ({
+  locale: page.locale,
+  slug: page.slug,
+  groupId: page.translationGroupId,
+});
 
 export async function createPage(_prev: CreatePageState, formData: FormData): Promise<CreatePageState> {
   const user = await requireUser();
@@ -30,16 +38,32 @@ export async function createPage(_prev: CreatePageState, formData: FormData): Pr
   // A post named `home` would take the slug the home page needs.
   if (kind === "post" && slug === "home") return fail("That slug is reserved.");
 
+  // shortcut: every new page is in the default language; #80 adds the language picker.
+  const locale = (await getLocales()).defaultLocale;
   let id: string;
   try {
     const created = await getDb().transaction(async (tx) => {
       await lockSlugs(tx);
-      // An old slug of a renamed page stays reserved for that page.
-      const [redirect] = await tx.select({ slug: slugRedirects.slug }).from(slugRedirects).where(eq(slugRedirects.slug, slug));
+      // An old slug of a renamed page stays reserved for that page, in its language.
+      const [redirect] = await tx
+        .select({ slug: slugRedirects.slug })
+        .from(slugRedirects)
+        .where(and(eq(slugRedirects.locale, locale), eq(slugRedirects.slug, slug)));
       if (redirect) return null;
+      // A new page starts its own translation group: the group id is its own id.
+      const newId = crypto.randomUUID();
       const [row] = await tx
         .insert(pages)
-        .values({ kind, title, slug, draft: { root: { props: { title } }, content: [] }, updatedBy: user.id ?? null })
+        .values({
+          id: newId,
+          translationGroupId: newId,
+          locale,
+          kind,
+          title,
+          slug,
+          draft: { root: { props: { title } }, content: [] },
+          updatedBy: user.id ?? null,
+        })
         .returning({ id: pages.id });
       return row.id;
     });
@@ -94,13 +118,13 @@ export async function publishPage(id: string, data: unknown): Promise<{ ok: true
   } catch (error) {
     return { error: dataError(error) };
   }
-  const slug = await getDb().transaction(async (tx) => {
+  const page = await getDb().transaction(async (tx) => {
     const page = await lockPage(tx, id);
     if (page) await goLive(tx, page.id, parsed, user.id ?? null);
-    return page?.slug;
+    return page;
   });
-  if (!slug) notFound();
-  invalidatePage(slug); // after the commit, so the next request reads the new revision
+  if (!page) notFound();
+  invalidatePage(live(page)); // after the commit, so the next request reads the new revision
   return { ok: true };
 }
 
@@ -127,11 +151,11 @@ export async function restoreRevision(_prev: PublishState, formData: FormData): 
       return { error: dataError(error) };
     }
     await goLive(tx, page.id, data, user.id ?? null);
-    return { slug: page.slug };
+    return { page };
   });
   if (!result) notFound();
   if ("error" in result) return result;
-  invalidatePage(result.slug);
+  invalidatePage(live(result.page));
   refresh();
   return { message: "Restored" };
 }
@@ -141,7 +165,7 @@ export async function unpublishPage(_prev: PublishState, formData: FormData): Pr
   const user = await requireUser();
   const id = field(formData, "id");
   if (!id) return { error: "Invalid request." };
-  const slug = await getDb().transaction(async (tx) => {
+  const page = await getDb().transaction(async (tx) => {
     const page = await lockPage(tx, id);
     if (page) {
       await tx
@@ -149,10 +173,10 @@ export async function unpublishPage(_prev: PublishState, formData: FormData): Pr
         .set({ publishedRevisionId: null, updatedAt: new Date(), updatedBy: user.id ?? null })
         .where(eq(pages.id, id));
     }
-    return page?.slug;
+    return page;
   });
-  if (!slug) notFound();
-  invalidatePage(slug);
+  if (!page) notFound();
+  invalidatePage(live(page));
   refresh();
   return {};
 }
@@ -172,9 +196,9 @@ export async function setPostDate(_prev: PublishState, formData: FormData): Prom
     .update(pages)
     .set({ publishedAt: day, updatedAt: new Date(), updatedBy: user.id ?? null })
     .where(and(eq(pages.id, id), eq(pages.kind, "post")))
-    .returning({ slug: pages.slug });
+    .returning({ locale: pages.locale, slug: pages.slug, translationGroupId: pages.translationGroupId });
   if (!post) return { error: "Only a news post has a publish date." };
-  invalidatePage(post.slug);
+  invalidatePage(live(post));
   refresh();
   return { message: "Saved" };
 }
@@ -191,21 +215,23 @@ export async function changeSlug(_prev: PublishState, formData: FormData): Promi
   const invalid = slugError(slug);
   if (invalid) return { error: invalid };
   if (slug === "home") return { error: "That slug is reserved." };
-  let result: { error: string } | { old: string } | null;
+  let result: { error: string } | { page: NonNullable<Awaited<ReturnType<typeof lockPage>>> } | null;
   try {
     result = await getDb().transaction(async (tx) => {
       await lockSlugs(tx);
       const page = await lockPage(tx, id);
       if (!page) return null;
       if (page.slug === "home") return { error: "The home page address cannot change." };
-      if (page.slug === slug) return { old: slug };
-      const [redirect] = await tx.select({ pageId: slugRedirects.pageId }).from(slugRedirects).where(eq(slugRedirects.slug, slug));
+      if (page.slug === slug) return { page };
+      // Redirect slugs are per language: only this page's language can block the new slug.
+      const taken = and(eq(slugRedirects.locale, page.locale), eq(slugRedirects.slug, slug));
+      const [redirect] = await tx.select({ pageId: slugRedirects.pageId }).from(slugRedirects).where(taken);
       if (redirect && redirect.pageId !== id) return { error: "That slug is in use." };
       // A rename back to an old slug of this page: the page owns it again, so the redirect row goes.
-      if (redirect) await tx.delete(slugRedirects).where(eq(slugRedirects.slug, slug));
+      if (redirect) await tx.delete(slugRedirects).where(taken);
       await tx.update(pages).set({ slug, updatedAt: new Date(), updatedBy: user.id ?? null }).where(eq(pages.id, id));
-      await tx.insert(slugRedirects).values({ slug: page.slug, pageId: id });
-      return { old: page.slug };
+      await tx.insert(slugRedirects).values({ locale: page.locale, slug: page.slug, pageId: id });
+      return { page };
     });
   } catch (error) {
     if (isUniqueViolation(error)) return { error: "That slug is in use." };
@@ -213,9 +239,9 @@ export async function changeSlug(_prev: PublishState, formData: FormData): Promi
   }
   if (!result) notFound();
   if ("error" in result) return result;
-  if (result.old !== slug) {
-    invalidatePage(result.old);
-    invalidatePage(slug);
+  if (result.page.slug !== slug) {
+    invalidatePage(live(result.page));
+    invalidatePage(live({ ...result.page, slug }));
   }
   refresh();
   return { message: "Saved" };

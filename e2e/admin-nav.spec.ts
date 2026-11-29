@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, test } from "@playwright/test";
 import postgres from "postgres";
-import { adminNav, signInAs as seedSession } from "./helpers";
+import { adminNav, signInAs as seedSession, pageKey } from "./helpers";
 
 const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
 const seeded: string[] = [];
@@ -13,7 +13,7 @@ async function signInAs(context: BrowserContext, baseURL: string, role: "admin" 
 }
 
 test.beforeAll(async () => {
-  await sql`insert into pages (id, title, slug, draft) values (${pageId}, 'Nav page', ${`nav-${pageId}`}, ${sql.json({ root: { props: {} }, content: [] })})`;
+  await sql`insert into pages (id, "translationGroupId", locale, title, slug, draft) values (${pageKey(sql, pageId)}, 'Nav page', ${`nav-${pageId}`}, ${sql.json({ root: { props: {} }, content: [] })})`;
 });
 
 // The cascade removes the sessions.

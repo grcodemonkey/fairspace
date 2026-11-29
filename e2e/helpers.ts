@@ -8,6 +8,12 @@ export const PNG = Buffer.from(
   "base64",
 );
 
+/**
+ * The first three values of `insert into pages (id, "translationGroupId", locale, …)`: a new English page that starts
+ * its own translation group. The locale columns have no default (#76).
+ */
+export const pageKey = (sql: postgres.Sql, id: string = crypto.randomUUID()) => sql`${id}, ${id}, 'en'`;
+
 // WCAG 2.2 AA (#17, #53).
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 

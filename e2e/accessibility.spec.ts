@@ -3,7 +3,7 @@ import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
 import { allBlocksFixture, FIXTURE_MEDIA_ID } from "../src/puck/all-blocks.fixture";
-import { expectNoViolations, PNG, signInAs } from "./helpers";
+import { expectNoViolations, PNG, signInAs, pageKey } from "./helpers";
 
 // #17: axe (WCAG 2.2 AA) on a page with every block and on the welcome page, light and dark, desktop and mobile,
 // menu closed and open. The menu is site-wide: it is saved and emptied through /admin/menu, so the cache tag expires.
@@ -54,8 +54,8 @@ test.beforeAll(async ({ browser, baseURL }) => {
     type: "Hero",
     props: { id: "hero-2", title: "Join us", level: "h2", subtitle: "Every Saturday.", buttonLabel: "", buttonHref: "", image: FIXTURE_MEDIA_ID },
   });
-  const [page] = await sql`insert into pages (id, title, slug, draft)
-    values (${crypto.randomUUID()}, 'All blocks', ${slug}, ${sql.json(data)}) returning id`;
+  const [page] = await sql`insert into pages (id, "translationGroupId", locale, title, slug, draft)
+    values (${pageKey(sql)}, 'All blocks', ${slug}, ${sql.json(data)}) returning id`;
   const [rev] = await sql`insert into page_revisions (id, "pageId", data)
     values (${crypto.randomUUID()}, ${page.id}, ${sql.json(data)}) returning id`;
   await sql`update pages set "publishedRevisionId" = ${rev.id} where id = ${page.id}`;
@@ -63,8 +63,8 @@ test.beforeAll(async ({ browser, baseURL }) => {
   // One post for the /news scan, with the fixture image: a draft in SQL, published through the editor so the news
   // cache tag expires. The 2099 date keeps it on page 1.
   const postData = { root: { props: { title: `A11y news ${run}`, description: "A short summary.", socialImage: FIXTURE_MEDIA_ID } }, content: [] };
-  [{ id: postId }] = await sql`insert into pages (id, kind, title, slug, draft, "publishedAt")
-    values (${crypto.randomUUID()}, 'post', 'A11y news', ${postSlug}, ${sql.json(postData)}, '2099-01-01') returning id`;
+  [{ id: postId }] = await sql`insert into pages (id, "translationGroupId", locale, kind, title, slug, draft, "publishedAt")
+    values (${pageKey(sql)}, 'post', 'A11y news', ${postSlug}, ${sql.json(postData)}, '2099-01-01') returning id`;
 
   const editor = await emptyMenuForm(browser, baseURL!); // only for its signed-in admin; the menu is not saved here
   await editor.goto(`/admin/pages/${postId}/edit`);

@@ -21,8 +21,8 @@ export function siteUrl(): URL | null {
 
 export type SitemapEntry = { path: string; lastModified: Date };
 
-/** Live pages and posts at their current slugs, without `noindex`. The path only: the caller adds the origin. */
-export async function getSitemapEntries(): Promise<SitemapEntry[]> {
+/** One language's live pages and posts at their current slugs, without `noindex`. The path only: the caller adds the origin. */
+export async function getSitemapEntries(locale: string): Promise<SitemapEntry[]> {
   "use cache";
   cacheLife("max");
   cacheTag(SITEMAP_TAG);
@@ -33,7 +33,12 @@ export async function getSitemapEntries(): Promise<SitemapEntry[]> {
       pageRevisions,
       and(eq(pageRevisions.id, pages.publishedRevisionId), eq(pageRevisions.pageId, pages.id)),
     )
-    .where(sql`coalesce(${pageRevisions.data}->'root'->'props'->'noindex' = 'true'::jsonb, false) = false`)
+    .where(
+      and(
+        eq(pages.locale, locale),
+        sql`coalesce(${pageRevisions.data}->'root'->'props'->'noindex' = 'true'::jsonb, false) = false`,
+      ),
+    )
     .orderBy(asc(pages.kind), asc(pages.slug));
   return rows.map((row) => ({ path: publicPath(row.kind, row.slug), lastModified: row.lastModified }));
 }

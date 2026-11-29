@@ -3,7 +3,7 @@ import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import postgres from "postgres";
 import { BRAND_DEFAULTS } from "../src/brand";
 import { getStorage } from "../src/storage";
-import { adminNav, signInAs as seedSession } from "./helpers";
+import { adminNav, signInAs as seedSession, pageKey } from "./helpers";
 
 const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
 const seeded: string[] = [];
@@ -24,7 +24,7 @@ async function signInAs(context: BrowserContext, baseURL: string, role: "admin" 
 test.beforeAll(async () => {
   // Publish by hand until #12 adds a publish action.
   const doc = { root: { props: { title: "Brand page" } }, content: [] };
-  await sql`insert into pages (id, title, slug, draft) values (${crypto.randomUUID()}, 'Brand page', ${slug}, ${sql.json(doc)})`;
+  await sql`insert into pages (id, "translationGroupId", locale, title, slug, draft) values (${pageKey(sql)}, 'Brand page', ${slug}, ${sql.json(doc)})`;
   const [rev] = await sql`insert into page_revisions (id, "pageId", data)
     select ${crypto.randomUUID()}, id, ${sql.json(doc)} from pages where slug = ${slug} returning id`;
   await sql`update pages set "publishedRevisionId" = ${rev.id} where slug = ${slug}`;

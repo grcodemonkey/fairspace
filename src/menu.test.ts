@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { getDb } from "@/db";
+import { enPage, withTestLocale } from "@/db/fixtures";
 import { menuItems, pageRevisions, pages } from "@/db/schema";
 import { publicPath } from "@/puck/slug";
 import { getMenu, getMenuForEdit, MenuError, parseMenu } from "./menu";
@@ -23,7 +24,7 @@ const doc = { root: { props: {} }, content: [] };
 
 async function insertPage(slug: string, published: boolean, kind: "page" | "post" = "page") {
   slugs.push(slug);
-  const [page] = await getDb().insert(pages).values({ kind, title: `Title ${slug}`, slug, draft: doc }).returning();
+  const [page] = await getDb().insert(pages).values({ ...enPage(), kind, title: `Title ${slug}`, slug, draft: doc }).returning();
   if (published) {
     const [rev] = await getDb().insert(pageRevisions).values({ pageId: page.id, data: doc }).returning();
     await getDb().update(pages).set({ publishedRevisionId: rev.id }).where(eq(pages.id, page.id));
@@ -40,10 +41,10 @@ async function store(items: ReturnType<typeof item>[]) {
   for (const [position, top] of parseMenu(items).entries()) {
     const [row] = await getDb()
       .insert(menuItems)
-      .values({ position, label: top.label, pageId: top.pageId, url: top.url })
+      .values({ locale: "en", position, label: top.label, pageId: top.pageId, url: top.url })
       .returning();
     for (const [i, child] of top.children.entries())
-      await getDb().insert(menuItems).values({ parentId: row.id, position: i, label: child.label, pageId: child.pageId, url: child.url });
+      await getDb().insert(menuItems).values({ locale: "en", parentId: row.id, position: i, label: child.label, pageId: child.pageId, url: child.url });
   }
 }
 
@@ -79,11 +80,41 @@ test("too-many-items-refused", () => {
   expect(() => parseMenu([item("Top", { url: "/" }, children), item("One more", { url: "/" })])).toThrow(/at most 50/);
 });
 
+test("menu-other-locale-left-out", () =>
+  withTestLocale(async (code) => {
+    const [page] = await getDb()
+      .insert(pages)
+      .values({ ...enPage(code), title: `elsewhere-${run}`, slug: `elsewhere-${run}`, draft: doc })
+      .returning();
+    await getDb().insert(menuItems).values([
+      { locale: "en", position: 0, label: "Home", url: "/" },
+      { locale: code, position: 0, label: "Elsewhere", pageId: page.id },
+    ]);
+    expect(await getMenu("en")).toEqual([{ label: "Home", href: "/", children: [] }]);
+    const edit = await getMenuForEdit("en");
+    expect(edit.items.map((i) => i.label)).toEqual(["Home"]);
+    expect(edit.pages.map((p) => p.id)).not.toContain(page.id);
+    expect((await getMenuForEdit(code)).pages.map((p) => p.id)).toEqual([page.id]);
+  }));
+
+test("other-locale-page-item-hidden", () =>
+  withTestLocale(async (code) => {
+    const [page] = await getDb()
+      .insert(pages)
+      .values({ ...enPage(code), title: `live-elsewhere-${run}`, slug: `live-elsewhere-${run}`, draft: doc })
+      .returning();
+    const [rev] = await getDb().insert(pageRevisions).values({ pageId: page.id, data: doc }).returning();
+    await getDb().update(pages).set({ publishedRevisionId: rev.id }).where(eq(pages.id, page.id));
+    // A live page, but in another language: the English menu must not link it.
+    await getDb().insert(menuItems).values({ locale: "en", position: 0, label: "Elsewhere", pageId: page.id });
+    expect(await getMenu("en")).toEqual([]);
+  }));
+
 test("unpublished-page-item-hidden", async () => {
   const live = await insertPage(`live-${run}`, true);
   const draft = await insertPage(`draft-${run}`, false);
   await store([item("Live", { pageId: live.id }), item("Secret plans", { pageId: draft.id })]);
-  const menu = await getMenu();
+  const menu = await getMenu("en");
   expect(menu).toEqual([{ label: "Live", href: `/live-${run}`, children: [] }]);
   expect(JSON.stringify(menu)).not.toContain("Secret");
 });
@@ -91,12 +122,12 @@ test("unpublished-page-item-hidden", async () => {
 test("hidden-parent-hides-children", async () => {
   const draft = await insertPage(`parent-${run}`, false);
   await store([item("Parent", { pageId: draft.id }, [item("Child", { url: "https://example.org" })])]);
-  expect(await getMenu()).toEqual([]);
+  expect(await getMenu("en")).toEqual([]);
 });
 
 test("url-item-shown", async () => {
   await store([item("Donate", { url: "https://example.org/donate" }, [item("Mail", { url: "mailto:hi@example.org" })])]);
-  expect(await getMenu()).toEqual([
+  expect(await getMenu("en")).toEqual([
     { label: "Donate", href: "https://example.org/donate", children: [{ label: "Mail", href: "mailto:hi@example.org", children: [] }] },
   ]);
 });
@@ -111,8 +142,8 @@ test("home-page-links-to-root", () => {
 test("menu-skips-posts", async () => {
   const post = await insertPage(`post-${run}`, true, "post");
   await store([item("Post", { pageId: post.id })]);
-  expect(await getMenu()).toEqual([]);
-  expect((await getMenuForEdit()).pages.map((p) => p.id)).not.toContain(post.id);
+  expect(await getMenu("en")).toEqual([]);
+  expect((await getMenuForEdit("en")).pages.map((p) => p.id)).not.toContain(post.id);
 });
 
 test("slug-change-followed", async () => {
@@ -120,7 +151,7 @@ test("slug-change-followed", async () => {
   await store([item("Moved", { pageId: page.id })]);
   slugs.push(`new-${run}`);
   await getDb().update(pages).set({ slug: `new-${run}` }).where(eq(pages.id, page.id));
-  expect(await getMenu()).toEqual([{ label: "Moved", href: `/new-${run}`, children: [] }]);
+  expect(await getMenu("en")).toEqual([{ label: "Moved", href: `/new-${run}`, children: [] }]);
 });
 
 test("page-delete-removes-item", async () => {

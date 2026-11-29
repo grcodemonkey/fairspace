@@ -1,6 +1,7 @@
 import { Render } from "@puckeditor/core";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
+import { getLocales } from "@/locales";
 import { getMediaMeta, resolvePageMedia } from "@/media-library";
 import { pageConfig } from "@/puck/config";
 import { getPublishedPage, isRedirect } from "@/puck/published";
@@ -24,7 +25,8 @@ export function generateStaticParams() {
 type Props = PageProps<"/news/[slug]">;
 
 async function loadPost(slug: string) {
-  return SLUG_FORMAT.test(slug) ? getPublishedPage(slug, "post") : null;
+  // shortcut: the default language only; #77 reads the `lang` param.
+  return SLUG_FORMAT.test(slug) ? getPublishedPage((await getLocales()).defaultLocale, slug, "post") : null;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

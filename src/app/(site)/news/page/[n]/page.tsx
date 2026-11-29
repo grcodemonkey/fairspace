@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getLocales } from "@/locales";
 import { getNewsPage } from "@/news";
 import { feedAlternate } from "@/puck/seo";
 import { publicPath } from "@/puck/slug";
@@ -51,7 +52,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function NewsIndex({ params }: Props) {
   const n = await pageNumber(params);
   if (!n) notFound();
-  const { posts, hasOlder } = await getNewsPage(n);
+  // shortcut: the default language only; #77 reads the `lang` param.
+  const { posts, hasOlder } = await getNewsPage((await getLocales()).defaultLocale, n);
   if (n > 1 && posts.length === 0) notFound();
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">

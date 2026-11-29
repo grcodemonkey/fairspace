@@ -6,6 +6,7 @@ import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { auth } from "@/auth";
 import { getDb } from "@/db";
+import { enPage, withTestLocale } from "@/db/fixtures";
 import { menuItems, pages } from "@/db/schema";
 import { MENU_TAG } from "@/menu";
 import { saveMenu } from "./actions";
@@ -36,20 +37,43 @@ beforeAll(async () => {
   await lock`select pg_advisory_lock(19)`;
   [{ id: pageId }] = await getDb()
     .insert(pages)
-    .values({ title: "About", slug, draft: { root: { props: {} }, content: [] } })
+    .values({ ...enPage(), title: "About", slug, draft: { root: { props: {} }, content: [] } })
     .returning();
   menu[0].pageId = pageId;
 });
 beforeEach(async () => {
   vi.mocked(updateTag).mockClear();
   await getDb().delete(menuItems);
-  await getDb().insert(menuItems).values({ position: 0, label: "Old", url: "/old" });
+  await getDb().insert(menuItems).values({ locale: "en", position: 0, label: "Old", url: "/old" });
 });
 afterAll(async () => {
   await getDb().delete(menuItems);
   await getDb().delete(pages).where(eq(pages.id, pageId));
   await lock.end();
 });
+
+test("save-keeps-other-locale", () =>
+  withTestLocale(async (code) => {
+    signedInAs("admin");
+    await getDb().insert(menuItems).values({ locale: code, position: 0, label: "Elsewhere", url: "/elsewhere" });
+    await expect(saveMenu(menu)).resolves.toEqual({ ok: true });
+    const saved = await rows();
+    expect(saved.filter((r) => r.locale === "en").map((r) => r.label).sort()).toEqual(["About", "Contact", "Donate"]);
+    expect(saved.filter((r) => r.locale === code).map((r) => r.label)).toEqual(["Elsewhere"]);
+  }));
+
+test("other-locale-page-refused", () =>
+  withTestLocale(async (code) => {
+    signedInAs("admin");
+    const [other] = await getDb()
+      .insert(pages)
+      .values({ ...enPage(code), title: "Elsewhere", slug: `elsewhere-${run}`, draft: { root: { props: {} }, content: [] } })
+      .returning();
+    await expect(saveMenu([{ label: "Elsewhere", pageId: other.id, url: null, children: [] }])).resolves.toEqual({
+      error: "Link a page in this menu's language.",
+    });
+    expect(await rows()).toMatchObject([{ label: "Old" }]);
+  }));
 
 test("signed-out-redirected", async () => {
   signedInAs(null);
@@ -97,7 +121,7 @@ test("post-item-refused", async () => {
   signedInAs("admin");
   const [post] = await getDb()
     .insert(pages)
-    .values({ kind: "post", title: "News", slug: `menu-post-${run}`, draft: { root: { props: {} }, content: [] } })
+    .values({ ...enPage(), kind: "post", title: "News", slug: `menu-post-${run}`, draft: { root: { props: {} }, content: [] } })
     .returning();
   try {
     const child = { label: "Post", pageId: post.id, url: null };

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { type Browser, type BrowserContext, expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 import postgres from "postgres";
-import { adminNav, expectNoViolations, PNG, signInAs } from "./helpers";
+import { adminNav, expectNoViolations, PNG, signInAs, pageKey } from "./helpers";
 
 // #53: axe (WCAG 2.2 AA) on every admin and sign-in page, light and dark, desktop only, plus the states a user sees
 // often: a form error, the media picker open, the forbidden page. Nothing here saves shared data: the brand error is
@@ -35,14 +35,14 @@ test.beforeAll(async () => {
     root: { props: { title: "Admin a11y" } },
     content: [{ type: "Heading", props: { id: "Heading-1", text: "Admin a11y", level: "h2", align: "left" } }],
   };
-  [{ id: pageId }] = await sql`insert into pages (id, title, slug, draft)
-    values (${crypto.randomUUID()}, 'Admin a11y', ${slug}, ${sql.json(data)}) returning id`;
+  [{ id: pageId }] = await sql`insert into pages (id, "translationGroupId", locale, title, slug, draft)
+    values (${pageKey(sql)}, 'Admin a11y', ${slug}, ${sql.json(data)}) returning id`;
   [{ id: revisionId }] = await sql`insert into page_revisions (id, "pageId", data)
     values (${crypto.randomUUID()}, ${pageId}, ${sql.json(data)}) returning id`;
   await sql`update pages set "publishedRevisionId" = ${revisionId}, "publishedAt" = now() where id = ${pageId}`;
   // A draft post: the news list is not empty.
-  await sql`insert into pages (id, title, slug, kind, draft)
-    values (${crypto.randomUUID()}, 'Admin a11y post', ${postSlug}, 'post', ${sql.json(data)})`;
+  await sql`insert into pages (id, "translationGroupId", locale, title, slug, kind, draft)
+    values (${pageKey(sql)}, 'Admin a11y post', ${postSlug}, 'post', ${sql.json(data)})`;
 });
 
 test.afterAll(async () => {
