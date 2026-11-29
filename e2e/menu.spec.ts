@@ -1,6 +1,6 @@
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import postgres from "postgres";
-import { signInAs } from "./helpers";
+import { adminNav, signInAs } from "./helpers";
 
 // One menu is built, then read; the tests run in order. The menu is site-wide: afterAll empties it.
 test.describe.configure({ mode: "serial" });
@@ -166,7 +166,8 @@ test("editor-gets-403", async ({ browser, baseURL }) => {
   await expect(page.getByText("You do not have access to this page.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Menu" })).toHaveCount(0);
   await page.goto("/admin");
-  await expect(page.getByRole("link", { name: "Pages" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Menu" })).toHaveCount(0);
+  const nav = adminNav(page);
+  await expect(nav.getByRole("link", { name: "Pages" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Menu" })).toHaveCount(0);
   await page.context().close();
 });

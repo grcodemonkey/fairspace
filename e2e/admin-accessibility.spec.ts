@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { type Browser, type BrowserContext, expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 import postgres from "postgres";
-import { expectNoViolations, PNG, signInAs } from "./helpers";
+import { adminNav, expectNoViolations, PNG, signInAs } from "./helpers";
 
 // #53: axe (WCAG 2.2 AA) on every admin and sign-in page, light and dark, desktop only, plus the states a user sees
 // often: a form error, the media picker open, the forbidden page. Nothing here saves shared data: the brand error is
@@ -100,7 +100,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     test.setTimeout(180_000);
     const scan = scanIn(testInfo);
     const page = await newPage(browser, baseURL!, colorScheme, "admin");
-    await scan(page, "/admin", (p) => p.getByRole("link", { name: "Menu" }), "admin");
+    await scan(page, "/admin", (p) => adminNav(p).getByRole("link", { name: "Menu" }), "admin");
     await scan(page, "/admin/pages", (p) => p.getByRole("link", { name: "Admin a11y" }).first(), "pages");
 
     const form = page.getByRole("form", { name: "New page" });
@@ -148,7 +148,7 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`axe-editor-role-${colorScheme}`, async ({ browser, baseURL }, testInfo) => {
     const scan = scanIn(testInfo);
     const editor = await newPage(browser, baseURL!, colorScheme, "editor");
-    await scan(editor, "/admin", (p) => p.getByRole("link", { name: "Media" }), "admin-as-editor");
+    await scan(editor, "/admin", (p) => adminNav(p).getByRole("link", { name: "Media" }), "admin-as-editor");
     await scan(editor, "/admin/settings", h1("No access"), "forbidden");
   });
 }

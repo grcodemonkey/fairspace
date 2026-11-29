@@ -1,5 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
+import { adminNav } from "./helpers";
 
 // Full Chromium in new headless mode: the default headless shell has no PDF viewer and downloads PDFs.
 test.use({ channel: "chromium" });
@@ -37,7 +38,7 @@ test.afterAll(async () => {
 test("editor-uploads-image", async ({ page, context, baseURL }) => {
   await signInAs(context, baseURL!, "editor");
   await page.goto("/admin");
-  await page.getByRole("link", { name: "Media" }).click();
+  await adminNav(page).getByRole("link", { name: "Media" }).click();
   await expect(page.getByLabel("Upload a file")).toBeEnabled(); // enabled once hydrated
   await page.getByLabel("Upload a file").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
   await expect(page.getByRole("status")).toHaveText("Uploaded logo.png");

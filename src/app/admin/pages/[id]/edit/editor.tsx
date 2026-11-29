@@ -8,7 +8,7 @@ import { type MouseEvent, type RefObject, useCallback, useEffect, useMemo, useRe
 import type { MediaItem, MediaMap } from "@/media";
 import { pageConfig } from "@/puck/config";
 import { h1Warning } from "@/puck/headings";
-import { publishPage, saveDraft } from "../../actions";
+import { publishPage, saveDraft } from "@/app/admin/(sections)/pages/actions";
 import { MediaFieldRender, RememberMediaContext } from "./media-field";
 
 export function PageEditor({
