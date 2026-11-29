@@ -53,6 +53,7 @@ test("editor-links-text-and-public-page-has-it", async ({ page, context, baseURL
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.locator(".ProseMirror:visible a").last()).toHaveAttribute("href", "https://example.org/b");
 
+  await page.waitForTimeout(1500); // Puck debounces the editor's change into the page data; publishing sooner saves the old link
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Published$/ })).toBeVisible();
   await page.goto(`/${slug}`);
