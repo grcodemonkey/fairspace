@@ -1,13 +1,17 @@
+import type { Metadata } from "next";
 import { desc, eq, sql } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getDb } from "@/db";
 import { pages } from "@/db/schema";
+import { LocalDate } from "@/app/admin/local-date";
 import { requireUser } from "@/guards";
 import { publicPath } from "@/puck/slug";
 import { CreatePageForm } from "../pages/create-page-form";
 
-// Edit and history stay on /admin/pages/<id>/..., shared with pages.
+export const metadata: Metadata = { title: "News" };
+
+// Edit stays on /admin/pages/<id>/edit, shared with pages; history lives here so the nav marks News.
 export default function NewsPage() {
   return (
     <main className="p-8">
@@ -50,7 +54,7 @@ async function PostList() {
               <th className="pr-8 py-1">Publish date</th>
               <th className="pr-8 py-1">Updated</th>
               <th className="py-1">
-                <span className="sr-only">History</span>
+                <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
@@ -65,11 +69,18 @@ async function PostList() {
                 <td className="pr-8 py-1">{publicPath("post", post.slug)}</td>
                 <td className="pr-8 py-1">{post.publishedRevisionId ? "Live" : "Not published"}</td>
                 <td className="pr-8 py-1">{post.publishedAt ? post.publishedAt.toISOString().slice(0, 10) : "—"}</td>
-                <td className="pr-8 py-1">{post.updatedAt.toISOString().slice(0, 16).replace("T", " ")} UTC</td>
+                <td className="pr-8 py-1">
+                  <LocalDate date={post.updatedAt} />
+                </td>
                 <td className="py-1">
-                  <Link href={`/admin/pages/${post.id}/history`} className="underline">
-                    History
-                  </Link>
+                  <div className="flex gap-3">
+                    <Link href={`/admin/pages/${post.id}/edit`} className="underline">
+                      Edit
+                    </Link>
+                    <Link href={`/admin/news/${post.id}/history`} className="underline">
+                      History
+                    </Link>
+                  </div>
                 </td>
               </tr>
             ))}

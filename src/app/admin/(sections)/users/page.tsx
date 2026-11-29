@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireAdmin } from "@/guards";
 import { listUsers } from "@/users";
 import { InviteForm } from "./invite-form";
 import { UserRow } from "./user-row";
+
+export const metadata: Metadata = { title: "Users" };
 
 export default function UsersPage() {
   return (

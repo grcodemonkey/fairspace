@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CHECK_EMAIL_URL, signIn } from "@/auth";
+
+export const metadata: Metadata = { title: "Sign in" };
 
 export default function SignInPage() {
   async function sendLink(formData: FormData) {

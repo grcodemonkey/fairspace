@@ -5,6 +5,8 @@ import { adminNav, signInAs as seedSession, pageKey } from "./helpers";
 const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
 const seeded: string[] = [];
 const pageId = crypto.randomUUID();
+const postId = crypto.randomUUID();
+const revisionId = crypto.randomUUID();
 
 async function signInAs(context: BrowserContext, baseURL: string, role: "admin" | "editor") {
   const user = await seedSession(sql, context, baseURL, role);
@@ -13,12 +15,14 @@ async function signInAs(context: BrowserContext, baseURL: string, role: "admin" 
 }
 
 test.beforeAll(async () => {
+  await sql`insert into pages (id, "translationGroupId", locale, kind, title, slug, draft) values (${pageKey(sql, postId)}, 'post', 'Nav post', ${`nav-post-${postId}`}, ${sql.json({ root: { props: {} }, content: [] })})`;
+  await sql`insert into page_revisions (id, "pageId", data) values (${revisionId}, ${postId}, ${sql.json({ root: { props: { title: "Nav post" } }, content: [] })})`;
   await sql`insert into pages (id, "translationGroupId", locale, title, slug, draft) values (${pageKey(sql, pageId)}, 'Nav page', ${`nav-${pageId}`}, ${sql.json({ root: { props: {} }, content: [] })})`;
 });
 
 // The cascade removes the sessions.
 test.afterAll(async () => {
-  await sql`delete from pages where id = ${pageId}`;
+  await sql`delete from pages where id in ${sql([pageId, postId])}`;
   if (seeded.length) await sql`delete from users where id = any(${seeded})`;
   await sql.end();
 });
@@ -61,6 +65,27 @@ test("history-marks-pages", async ({ page, context, baseURL }) => {
   await signInAs(context, baseURL!, "editor");
   await page.goto(`/admin/pages/${pageId}/history`);
   await expect(adminNav(page).locator('[aria-current="page"]')).toHaveText("Pages");
+});
+
+test("post-history-marks-news", async ({ page, context, baseURL }) => {
+  await signInAs(context, baseURL!, "editor");
+  await page.goto(`/admin/news/${postId}/history`);
+  await expect(adminNav(page).locator('[aria-current="page"]')).toHaveText("News");
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("News›Nav post›History");
+});
+
+test("post-revision-marks-news", async ({ page, context, baseURL }) => {
+  await signInAs(context, baseURL!, "editor");
+  await page.goto(`/admin/news/${postId}/history/${revisionId}`);
+  await expect(adminNav(page).locator('[aria-current="page"]')).toHaveText("News");
+});
+
+test("page-history-redirects-post", async ({ page, context, baseURL }) => {
+  await signInAs(context, baseURL!, "editor");
+  await page.goto(`/admin/pages/${postId}/history`);
+  await expect(page).toHaveURL(`/admin/news/${postId}/history`);
+  await page.goto(`/admin/news/${pageId}/history`);
+  await expect(page).toHaveURL(`/admin/pages/${pageId}/history`);
 });
 
 test("editor-page-has-no-bar", async ({ page, context, baseURL }) => {
