@@ -31,6 +31,8 @@ export function LinkForm({ editor, onClose }: { editor: LinkEditor; onClose: () 
     editor.chain().focus().extendMarkRange("link").unsetLink().run();
     onClose();
   };
+  // Keep focus in the input on a mouse press. Without this, a second Apply by mouse updated the editor but never reached the page data (Puck 0.24.2, production build).
+  const keepFocus = (e: React.MouseEvent) => e.preventDefault();
   const button = "rounded border border-[var(--puck-color-border)] px-2 py-1 text-sm";
   return (
     <div role="group" aria-label="Link" className="puck-link-form flex flex-wrap items-center gap-2 p-2">
@@ -59,9 +61,9 @@ export function LinkForm({ editor, onClose }: { editor: LinkEditor; onClose: () 
           className="mt-1 block w-full rounded border border-[var(--puck-color-border)] bg-[var(--puck-color-surface)] px-2 py-1 text-[var(--puck-color-text)]"
         />
       </label>
-      <button type="button" onClick={apply} className={button}>Apply</button>
-      {editor.isActive("link") && <button type="button" onClick={remove} className={button}>Remove link</button>}
-      <button type="button" onClick={cancel} className={button}>Cancel</button>
+      <button type="button" onMouseDown={keepFocus} onClick={apply} className={button}>Apply</button>
+      {editor.isActive("link") && <button type="button" onMouseDown={keepFocus} onClick={remove} className={button}>Remove link</button>}
+      <button type="button" onMouseDown={keepFocus} onClick={cancel} className={button}>Cancel</button>
       <p id="puck-link-hint" role="status" aria-live="polite" className="basis-full text-sm">
         {noText && "Select the text to link first."}
         {refused && `The address ${UNSAFE_HREF_HINT}. For example: https://example.org`}
