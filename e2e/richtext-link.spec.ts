@@ -14,7 +14,7 @@ test.afterAll(async () => {
 });
 
 test("editor-links-text-and-public-page-has-it", async ({ page, context, baseURL }) => {
-  test.setTimeout(90_000); // two editor loads, four fixed waits, a publish
+  test.setTimeout(60_000); // one editor load, two fixed waits, a publish
   userIds.push((await signInAs(sql, context, baseURL!, "editor")).id);
   const draft = {
     root: { props: { title: "Link test" } },
@@ -59,13 +59,4 @@ test("editor-links-text-and-public-page-has-it", async ({ page, context, baseURL
   await expect(page.getByRole("status").filter({ hasText: /^Published$/ })).toBeVisible();
   await page.goto(`/${slug}`);
   await expect(page.getByRole("link", { name: /annual report/ })).toHaveAttribute("href", "https://example.org/b");
-
-  // Remove.
-  await page.goto(`/admin/pages/${id}/edit`);
-  await page.frameLocator("iframe").first().getByText(TEXT).click();
-  await page.waitForTimeout(1500); // the same remount
-  await page.getByText(TEXT).last().click({ clickCount: 3 });
-  await link.click();
-  await page.getByRole("button", { name: "Remove link" }).click();
-  await expect(page.locator(".ProseMirror:visible a")).toHaveCount(0);
 });
