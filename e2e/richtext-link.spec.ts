@@ -14,6 +14,7 @@ test.afterAll(async () => {
 });
 
 test("editor-links-text-and-public-page-has-it", async ({ page, context, baseURL }) => {
+  test.setTimeout(90_000); // two editor loads, four fixed waits, a publish
   userIds.push((await signInAs(sql, context, baseURL!, "editor")).id);
   const draft = {
     root: { props: { title: "Link test" } },
