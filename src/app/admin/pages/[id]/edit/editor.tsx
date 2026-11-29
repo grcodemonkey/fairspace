@@ -3,6 +3,7 @@
 import { createUsePuck, type Data, Puck, useGetPuck } from "@puckeditor/core";
 // Not puck.css: that one loads a font from Puck's CDN.
 import "@puckeditor/core/no-external.css";
+import "./editor-dark.css";
 import Link from "next/link";
 import { type MouseEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { MediaItem, MediaMap } from "@/media";
@@ -51,16 +52,18 @@ export function PageEditor({
   );
   return (
     <RememberMediaContext value={remember}>
-      <Puck
-        config={pageConfig}
-        data={draft}
-        headerTitle={title}
-        overrides={overrides}
-        metadata={metadata}
-        onChange={() => {
-          dirty.current = true;
-        }}
-      />
+      <div className="puck-dark">
+        <Puck
+          config={pageConfig}
+          data={draft}
+          headerTitle={title}
+          overrides={overrides}
+          metadata={metadata}
+          onChange={() => {
+            dirty.current = true;
+          }}
+        />
+      </div>
     </RememberMediaContext>
   );
 }
@@ -109,7 +112,7 @@ function EditorActions({ id, kind, dirty }: { id: string; kind: "page" | "post";
         <Link href={`/admin/pages/${id}/history`} className="underline" onClick={leave}>
           History
         </Link>
-        <button type="button" onClick={() => run("save")} disabled={pending} className={`${button} bg-white`}>
+        <button type="button" onClick={() => run("save")} disabled={pending} className={`${button} bg-background text-foreground`}>
           {pending && running === "save" ? "Saving…" : "Save draft"}
         </button>
         <button
@@ -125,7 +128,7 @@ function EditorActions({ id, kind, dirty }: { id: string; kind: "page" | "post";
         {status}
       </span>
       {/* Always in the DOM (empty = zero height, no margin) so a screen reader announces a change. Advice only: it never blocks Save or Publish. */}
-      <p role="status" aria-live="polite" className={`max-w-md text-right text-sm text-amber-900 ${warning ? "mt-1" : ""}`}>
+      <p role="status" aria-live="polite" className={`max-w-md text-right text-sm text-amber-900 dark:text-amber-200 ${warning ? "mt-1" : ""}`}>
         {warning && (
           <>
             <strong>Warning:</strong> {warning}
