@@ -1,0 +1,39 @@
+/* Dark theme for Puck's own UI (#88), checked against @puckeditor/core 0.24.2.
+   Puck has no theming API: these are its internal token names, so re-check this file on every Puck upgrade.
+   The values are the semantic tokens, not the palette: a var() resolves where it is declared (:root), so
+   remapping the palette on a wrapper would change nothing. Only .puck-dark matches, so the canvas iframe
+   (which gets a copy of this stylesheet) and the public site stay as they were. */
+@media (prefers-color-scheme: dark) {
+  .puck-dark {
+    color-scheme: dark;
+    --puck-color-surface: #0a0a0a;
+    --puck-color-surface-muted: #171717;
+    --puck-color-surface-subtle: #121212;
+    --puck-color-surface-inverse: #ededed;
+    --puck-color-text: #ededed;
+    --puck-color-text-inverse: #0a0a0a;
+    --puck-color-text-secondary: #c3c3c3;
+    --puck-color-text-muted: #a3a3a3;
+    --puck-color-text-subtle: #8c8c8c;
+    --puck-color-text-disabled: #8c8c8c;
+    --puck-color-border: #6b6b6b;
+    --puck-color-border-hover: #9a9a9a;
+    --puck-color-border-muted: #262626;
+    --puck-color-border-inverse: #767676;
+    --puck-color-interactive: #60a5fa;
+    --puck-color-interactive-hover: #93c5fd;
+    --puck-color-interactive-active: #3b82f6;
+    --puck-color-interactive-subtle: #0f2a4a;
+    --puck-color-interactive-soft: #0b1d33;
+    --puck-color-interactive-soft-hover: #13365e;
+    --puck-color-interactive-neutral-hover: #262626;
+    --puck-color-focus-ring: #60a5fa;
+    --puck-color-selection-bg: rgb(96 165 250 / 25%);
+    --puck-color-selection-border: #60a5fa;
+    --puck-color-bg-disabled: #262626;
+  }
+  /* Puck hard-codes a dark hover tint here, invisible on dark. The hash suffix changes per Puck version, so match the prefix. */
+  .puck-dark [class*="_ResizeHandle_"]:hover {
+    background: rgb(255 255 255 / 20%);
+  }
+}
