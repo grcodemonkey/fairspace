@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getDb } from "@/db";
 import { pages } from "@/db/schema";
-import { LocalDate } from "@/app/admin/local-date";
+import { LocalDate } from "@/app/(admin)/admin/local-date";
 import { requireUser } from "@/guards";
 import { CreatePageForm } from "./create-page-form";
 

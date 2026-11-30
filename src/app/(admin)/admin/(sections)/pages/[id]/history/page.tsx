@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { pageTitle } from "@/app/admin/page-title";
+import { pageTitle } from "@/app/(admin)/admin/page-title";
 import { HistoryView } from "./history-view";
 
 export async function generateMetadata({ params }: PageProps<"/admin/pages/[id]/history">): Promise<Metadata> {

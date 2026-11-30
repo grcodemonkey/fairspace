@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getDb } from "@/db";
 import { pages } from "@/db/schema";
-import { pageTitle } from "@/app/admin/page-title";
+import { pageTitle } from "@/app/(admin)/admin/page-title";
 import { requireUser } from "@/guards";
 import { resolvePageMedia } from "@/media-library";
 import { PageEditor } from "./editor";
