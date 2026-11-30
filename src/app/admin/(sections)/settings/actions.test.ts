@@ -14,7 +14,7 @@ import { saveAnalyticsAction, saveBrandAction, saveSeoAction } from "./actions";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ refresh: vi.fn(), updateTag: vi.fn(), cacheLife: vi.fn(), cacheTag: vi.fn() }));
-vi.mock("next/server", () => ({ after: vi.fn() }));
+vi.mock("next/server", () => ({ after: vi.fn(), connection: async () => {} }));
 // next build sets this from experimental.authInterrupts; without it forbidden() throws a plain Error.
 vi.stubEnv("__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS", "true");
 
