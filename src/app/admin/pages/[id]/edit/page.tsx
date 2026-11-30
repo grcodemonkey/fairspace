@@ -1,11 +1,17 @@
 import { eq } from "drizzle-orm";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getDb } from "@/db";
 import { pages } from "@/db/schema";
+import { pageTitle } from "@/app/admin/page-title";
 import { requireUser } from "@/guards";
 import { resolvePageMedia } from "@/media-library";
 import { PageEditor } from "./editor";
+
+export async function generateMetadata({ params }: PageProps<"/admin/pages/[id]/edit">): Promise<Metadata> {
+  return { title: await pageTitle("Edit", (await params).id) };
+}
 
 export default function EditPagePage({ params }: PageProps<"/admin/pages/[id]/edit">) {
   return (

@@ -1,3 +1,7 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Check your email" };
+
 // Same text for known and unknown emails, so the page does not show which emails have an account.
 export default function CheckEmailPage() {
   return (

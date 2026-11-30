@@ -109,7 +109,7 @@ function EditorActions({ id, kind, dirty }: { id: string; kind: "page" | "post";
         <Link href={kind === "post" ? "/admin/news" : "/admin/pages"} className="underline" onClick={leave}>
           Close
         </Link>
-        <Link href={`/admin/pages/${id}/history`} className="underline" onClick={leave}>
+        <Link href={`/admin/${kind === "post" ? "news" : "pages"}/${id}/history`} className="underline" onClick={leave}>
           History
         </Link>
         <button type="button" onClick={() => run("save")} disabled={pending} className={`${button} bg-background text-foreground`}>

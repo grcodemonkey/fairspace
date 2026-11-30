@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireUser } from "@/guards";
 import { listMedia } from "@/media-library";
 import { MediaRow } from "./media-row";
 import { UploadForm } from "./upload-form";
+
+export const metadata: Metadata = { title: "Media" };
 
 // Any signed-in user can upload and browse. Delete rules are in deleteMediaAction.
 export default function MediaPage() {

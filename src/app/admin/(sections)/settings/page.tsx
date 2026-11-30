@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireAdmin } from "@/guards";
 import { getSiteSettings } from "@/site-settings";
 import { AnalyticsForm } from "./analytics-form";
 import { BrandForm } from "./brand-form";
 import { SeoForm } from "./seo-form";
+
+export const metadata: Metadata = { title: "Settings" };
 
 // One page, one section per setting area (Brand, Search and sharing, Analytics).
 export default function SettingsPage() {

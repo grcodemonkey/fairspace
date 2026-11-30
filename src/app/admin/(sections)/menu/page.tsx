@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireAdmin } from "@/guards";
 import { getLocales } from "@/locales";
 import { getMenuForEdit } from "@/menu";
 import { MenuForm } from "./menu-form";
+
+export const metadata: Metadata = { title: "Menu" };
 
 export default function MenuPage() {
   return (

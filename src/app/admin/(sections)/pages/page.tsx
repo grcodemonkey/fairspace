@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import { asc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getDb } from "@/db";
 import { pages } from "@/db/schema";
+import { LocalDate } from "@/app/admin/local-date";
 import { requireUser } from "@/guards";
 import { CreatePageForm } from "./create-page-form";
+
+export const metadata: Metadata = { title: "Pages" };
 
 export default function PagesPage() {
   return (
@@ -45,7 +49,7 @@ async function PageList() {
               <th className="pr-8 py-1">Status</th>
               <th className="pr-8 py-1">Updated</th>
               <th className="py-1">
-                <span className="sr-only">History</span>
+                <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
@@ -59,11 +63,18 @@ async function PageList() {
                 </td>
                 <td className="pr-8 py-1">/{page.slug}</td>
                 <td className="pr-8 py-1">{page.publishedRevisionId ? "Live" : "Not published"}</td>
-                <td className="pr-8 py-1">{page.updatedAt.toISOString().slice(0, 16).replace("T", " ")} UTC</td>
+                <td className="pr-8 py-1">
+                  <LocalDate date={page.updatedAt} />
+                </td>
                 <td className="py-1">
-                  <Link href={`/admin/pages/${page.id}/history`} className="underline">
-                    History
-                  </Link>
+                  <div className="flex gap-3">
+                    <Link href={`/admin/pages/${page.id}/edit`} className="underline">
+                      Edit
+                    </Link>
+                    <Link href={`/admin/pages/${page.id}/history`} className="underline">
+                      History
+                    </Link>
+                  </div>
                 </td>
               </tr>
             ))}
