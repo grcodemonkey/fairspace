@@ -1,4 +1,6 @@
 import type { ComponentConfig, RichText as RichTextValue } from "@puckeditor/core";
+import { RichTextBubble, RichTextToolbar } from "../rich-text-menu";
+import { isSafeHref } from "../safe-href";
 
 export type RichTextProps = { body: RichTextValue };
 
@@ -9,13 +11,16 @@ export const RichText: ComponentConfig<RichTextProps> = {
     body: {
       type: "richtext",
       label: "Text",
+      initialHeight: 320, // room for the Link form and its refusal hint inside the field
+      renderMenu: RichTextToolbar,
+      renderInlineMenu: RichTextBubble,
       options: {
         heading: { levels: [2, 3, 4] },
         code: false,
         codeBlock: false,
         horizontalRule: false,
         // Same tab: no unannounced new window.
-        link: { HTMLAttributes: { target: null, rel: null } },
+        link: { HTMLAttributes: { target: null, rel: null }, isAllowedUri: isSafeHref },
       },
     },
   },

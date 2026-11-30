@@ -37,3 +37,8 @@
     background: rgb(255 255 255 / 20%);
   }
 }
+
+/* The rich text menu (#92) has 11 buttons: wrap them, so none hides behind a horizontal scroll in the narrow side panel. */
+[data-puck-rte-menu] {
+  flex-wrap: wrap;
+}
