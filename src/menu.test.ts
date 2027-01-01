@@ -12,7 +12,7 @@ import { getMenu, getMenuForEdit, MenuError, parseMenu } from "./menu";
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 
 // The menu is one table for the whole site, so each test sets it from empty. Vitest runs files in parallel: this
-// lock keeps this file and src/app/admin/(sections)/menu/actions.test.ts apart. Closing the connection releases it.
+// lock keeps this file and src/app/(admin)/admin/(sections)/menu/actions.test.ts apart. Closing the connection releases it.
 const lock = postgres(process.env.DATABASE_URL!, { max: 1 });
 beforeAll(async () => {
   await lock`select pg_advisory_lock(19)`;
@@ -132,7 +132,7 @@ test("url-item-shown", async () => {
   ]);
 });
 
-// Pure: the `home` row is shared with src/app/admin/(sections)/pages/actions.test.ts, which runs at the same time.
+// Pure: the `home` row is shared with src/app/(admin)/admin/(sections)/pages/actions.test.ts, which runs at the same time.
 test("home-page-links-to-root", () => {
   expect(publicPath("page", "home")).toBe("/");
   expect(publicPath("page", "about")).toBe("/about");

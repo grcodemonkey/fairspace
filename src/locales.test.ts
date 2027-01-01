@@ -3,12 +3,13 @@ import { eq, inArray } from "drizzle-orm";
 import type { Session } from "next-auth";
 import postgres from "postgres";
 import { afterAll, expect, test, vi } from "vitest";
-import { changeSlug } from "@/app/admin/(sections)/pages/actions";
+import { changeSlug } from "@/app/(admin)/admin/(sections)/pages/actions";
 import { auth } from "@/auth";
+import * as db from "@/db";
 import { getDb } from "@/db";
 import { enPage, withTestLocale } from "@/db/fixtures";
 import { locales, menuItems, pages, slugRedirects } from "@/db/schema";
-import { getLocales, LOCALE_FORMAT } from "./locales";
+import { getLocales, LOCALE_FORMAT, siteLocale, textDirection } from "./locales";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ updateTag: vi.fn(), refresh: vi.fn(), cacheLife: vi.fn(), cacheTag: vi.fn() }));
@@ -52,6 +53,28 @@ test("get-locales-default-en", async () => {
   const { locales: list, defaultLocale } = await getLocales();
   expect(defaultLocale).toBe("en");
   expect(list).toContainEqual({ code: "en", name: "English", position: 0 });
+});
+
+test("site-locale", async () => {
+  expect(await siteLocale("en")).toBe("en");
+  expect(await siteLocale("xx")).toBeNull();
+});
+
+test("site-locale-placeholder-no-query", async () => {
+  const spy = vi.spyOn(db, "getDb");
+  expect(await siteLocale("_")).toBeNull();
+  expect(spy).not.toHaveBeenCalled();
+  spy.mockRestore();
+});
+
+test.each([
+  ["ar", "rtl"],
+  ["he", "rtl"],
+  ["en", "ltr"],
+  ["pt-br", "ltr"],
+  ["_", "ltr"],
+])("text-direction %s", (code, dir) => {
+  expect(textDirection(code)).toBe(dir);
 });
 
 test("same-slug-two-languages", () =>
